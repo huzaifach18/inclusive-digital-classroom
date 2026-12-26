@@ -1,0 +1,775 @@
+/* ==========================================================================
+   Owner studio
+   ========================================================================== */
+
+.studio-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #13203a;
+  color: #ffffff;
+}
+
+.studio-bar .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding-block: 0.6rem;
+}
+
+.studio-bar :focus-visible {
+  outline-color: var(--gold);
+}
+
+.studio-name {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+
+#save-status {
+  color: #d3dcea;
+}
+
+#save-status.is-problem {
+  padding: 0.1rem 0.6rem;
+  background: var(--gold);
+  color: #13203a;
+  border-radius: 4px;
+}
+
+.studio-tools {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-inline-start: auto;
+}
+
+.studio-tools a {
+  color: #ffffff;
+}
+
+.studio-tools .button {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #13203a;
+}
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+  padding-block: 2rem 6rem;
+}
+
+.studio-tabs {
+  position: sticky;
+  top: 5.5rem;
+}
+
+.studio-tabs ul {
+  padding: 0;
+  list-style: none;
+}
+
+.studio-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.4rem 0.9rem;
+  border: 0;
+  border-radius: var(--corner);
+  background: transparent;
+  font-weight: 650;
+  text-align: start;
+}
+
+.studio-tabs button:hover {
+  background: var(--wash);
+}
+
+.studio-tabs button[aria-current] {
+  background: var(--blue-wash);
+  color: var(--blue);
+}
+
+.studio-main {
+  min-width: 0;
+}
+
+.studio-main > * + * {
+  margin-top: 1.1rem;
+}
+
+.studio-main > .bilingual, .studio-main > .upload, .studio-main > .more {
+  margin-top: 1.6rem;
+}
+
+.studio-main h1 {
+  font-size: 2.2rem;
+}
+
+.studio-main h2 {
+  margin-top: 2.4rem;
+  font-size: 1.4rem;
+}
+
+.studio-main h3 {
+  margin-top: 1.8rem;
+  font-size: 1.15rem;
+}
+
+.studio-main p {
+  max-width: 46rem;
+}
+
+.where {
+  margin-top: 0.3rem !important;
+  color: var(--ink-soft);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+.row.end {
+  align-items: end;
+}
+
+.grow {
+  flex: 1 1 18rem;
+}
+
+.two, .three {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.8rem 1.1rem;
+}
+
+.two > .field:has(textarea) {
+  grid-template-rows: auto 1fr;
+  align-content: stretch;
+}
+
+.three {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.stack {
+  display: grid;
+  gap: 1rem;
+  max-width: 46rem;
+}
+
+.stack.narrow {
+  max-width: 26rem;
+}
+
+.studio-notice {
+  position: sticky;
+  top: 4.4rem;
+  z-index: 10;
+  padding: 0.8rem 1.1rem;
+  border-radius: var(--corner);
+  font-weight: 650;
+}
+
+.studio-notice.is-good {
+  background: var(--right-wash);
+  color: var(--right);
+}
+
+.studio-notice.is-problem {
+  background: var(--wrong-wash);
+  color: var(--wrong);
+}
+
+.message {
+  padding: 0.8rem 1.1rem;
+  background: var(--wash);
+  border-radius: var(--corner);
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.rows {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.rows li {
+  border-bottom: 1px solid var(--line);
+}
+
+.row-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+
+.row-button:hover {
+  background: var(--wash);
+}
+
+.row-button small {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--ink-faint);
+}
+
+.tree, .tree ul {
+  padding: 0;
+  list-style: none;
+}
+
+.tree > li {
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.tree ul {
+  margin: 0.4rem 0 0 1.4rem;
+}
+
+.tree ul li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.25rem;
+}
+
+/* --- Editing a lesson ------------------------------------------------------ */
+.editor-part {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+}
+
+.studio-main > .editor-part + .editor-part {
+  margin-top: 0.6rem;
+}
+
+.editor-part > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1.1rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.editor-part > summary::before, .is-folded > details > summary::before {
+  content: "+";
+  width: 1.1rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--blue);
+}
+
+.editor-part[open] > summary::before, .is-folded > details[open] > summary::before {
+  content: "−";
+}
+
+.editor-part > summary > :first-child {
+  flex: 1;
+  margin: 0;
+  font-size: inherit;
+  letter-spacing: 0;
+}
+
+.editor-part > summary:hover {
+  background: var(--wash);
+}
+
+.editor-part[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.state {
+  display: inline-block;
+  padding: 0.05rem 0.6rem;
+  border-radius: 4px;
+  background: var(--wash);
+  color: var(--ink-faint);
+  font-size: 0.9rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.state.is-done {
+  background: var(--right-wash);
+  color: var(--right);
+}
+
+.state.is-new, .state.is-hidden {
+  background: var(--gold-wash);
+  color: var(--ink);
+}
+
+.editor-body {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.1rem;
+}
+
+.editor-body h3, .editor-body h4 {
+  margin-top: 0.8rem;
+}
+
+.bilingual {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.bilingual > legend {
+  padding: 0 0 0.2rem;
+  font-weight: 700;
+}
+
+.bilingual > .hint {
+  margin-bottom: 0.35rem;
+}
+
+.bilingual .field > label {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.input:lang(ur) {
+  padding-block: 0.25rem;
+  line-height: 2.1;
+}
+
+.list {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+}
+
+.list-row {
+  display: grid;
+  gap: 0.8rem;
+  width: 100%;
+  padding: 0.8rem 1rem 1rem;
+  background: var(--wash);
+  border-radius: 8px;
+}
+
+.list-row .list-row {
+  background: var(--paper);
+}
+
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.list-buttons {
+  display: flex;
+  gap: 0.35rem;
+}
+
+/* One line for each item: the fields, then the buttons. */
+.list-row.is-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 0.9rem;
+  padding: 0.6rem 0.9rem 0.8rem;
+}
+
+.list-row.is-compact > :not(.list-buttons, .right-choice) {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.list-row.is-compact > .two {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
+
+.list-row.is-compact > .right-choice {
+  min-height: 2.9rem;
+}
+
+.list-row.is-compact:has(> .right-choice) > .two {
+  flex-basis: 19.5rem;
+}
+
+.list-row.is-compact > .list-buttons {
+  min-height: 2.9rem;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+/* A chapter opens to show its topics. The buttons stay beside its name. */
+.list-row.is-folded {
+  position: relative;
+  padding: 0;
+}
+
+.is-folded > details > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.8rem;
+  min-height: 3.6rem;
+  padding: 0.5rem 9.6rem 0.5rem 1rem;
+  font-size: 1.08rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.is-folded > details > summary small {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.is-folded > .list-buttons {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.8rem;
+}
+
+.is-folded > details > .editor-body {
+  padding: 0.3rem 1rem 1.1rem;
+}
+
+/* Number, English name, Urdu name, and what can be done with it. */
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem 0.9rem;
+}
+
+.entry > .field {
+  flex: 1 1 9rem;
+}
+
+.entry > .field:first-child {
+  flex: 0 0 5.6rem;
+}
+
+.entry > .button {
+  flex: none;
+  min-height: 2.9rem;
+}
+
+@media (max-width: 40rem) {
+  .entry > .field:nth-child(n + 2) {
+    flex-basis: 100%;
+  }
+
+  .is-folded > details > summary {
+    padding-right: 1rem;
+  }
+
+  .is-folded > .list-buttons {
+    position: static;
+    padding: 0 1rem 0.8rem;
+  }
+}
+
+.round {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.round:hover:not(:disabled) {
+  border-color: var(--action);
+}
+
+.round:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.round.is-danger {
+  color: var(--wrong);
+}
+
+.right-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.right-choice input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--action);
+}
+
+.upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.9rem 1rem;
+  border: 2px dashed var(--line-strong);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.upload-label {
+  width: 100%;
+  font-weight: 700;
+}
+
+.upload-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.upload-show {
+  width: 100%;
+}
+
+.upload-show img, .upload-show video {
+  display: block;
+  max-width: 100%;
+  max-height: 14rem;
+  border-radius: 4px;
+}
+
+.upload:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.upload-button {
+  cursor: pointer;
+}
+
+.problems li + li {
+  margin-top: 0.4rem;
+}
+
+.more > summary {
+  width: fit-content;
+  color: var(--link);
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.more ol {
+  margin-top: 0.6rem;
+}
+
+.publish-state {
+  font-size: 1.15rem;
+}
+
+code {
+  padding: 0.05rem 0.35rem;
+  background: var(--wash);
+  border-radius: 3px;
+  font-size: 0.95em;
+}
+
+/* --- Signing in ------------------------------------------------------------ */
+.gate {
+  display: grid;
+  gap: 1rem;
+  width: min(100% - 2rem, 26rem);
+  margin: clamp(2rem, 12vh, 8rem) auto;
+}
+
+.gate h1 {
+  font-size: 2.1rem;
+}
+
+@media (max-width: 62rem) {
+  .studio-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .studio-tabs {
+    position: static;
+  }
+
+  .studio-tabs ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .studio-tabs button {
+    width: auto;
+    border: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 40rem) {
+  .studio-bar {
+    position: static;
+  }
+
+  .studio-bar .wrap {
+    gap: 0.4rem 1rem;
+  }
+
+  .studio-notice {
+    top: 0.5rem;
+  }
+
+  .studio-tabs ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .studio-tabs button {
+    width: 100%;
+    padding-inline: 0.7rem;
+    line-height: 1.3;
+  }
+
+  .studio-tabs .icon {
+    display: none;
+  }
+}
+
+/* --- Start here ------------------------------------------------------------ */
+.guide {
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  counter-reset: guide;
+}
+
+.guide > li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem 2rem;
+  padding: 1.15rem 0;
+  padding-inline-start: 4rem;
+  border-bottom: 1px solid var(--line);
+  counter-increment: guide;
+}
+
+.guide > li::before {
+  content: counter(guide);
+  position: absolute;
+  inset-inline-start: 0.2rem;
+  top: 1.15rem;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--blue-wash);
+  color: var(--blue);
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+
+.guide > li > div {
+  flex: 1 1 22rem;
+}
+
+.guide h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.guide p {
+  margin-top: 0.25rem;
+}
+
+.guide .step-state {
+  font-weight: 650;
+  color: var(--ink-soft);
+}
+
+.guide .button {
+  min-width: 10.5rem;
+}
+
+/* --- Small parts ------------------------------------------------------------ */
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: fit-content;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--action);
+}
+
+textarea.input[rows="1"] {
+  min-height: 2.9rem;
+  field-sizing: content;
+}
+
+.format-help {
+  width: auto;
+  margin-top: 0.7rem;
+  border-collapse: collapse;
+}
+
+.format-help td {
+  padding: 0.35rem 1.4rem 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.message > p + p {
+  margin-top: 0.7rem;
+}

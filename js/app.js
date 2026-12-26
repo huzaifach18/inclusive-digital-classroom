@@ -1,105 +1,149 @@
-/* ==========================================================================
-   Application Entrypoint & Hash Router
-   Routes: #/, #/classes, #/subjects/:id, #/topics/:c/:s, #/lesson/:topicId,
-           #/teacher-corner, #/owner
-   ========================================================================== */
-
+/* Starts the website and shows the right page for each address.
+     #/                              home
+     #/classes                       choose a class
+     #/class/9                       subjects of a class
+     #/class/9/mathematics           chapters and topics (add /book-id for a second book)
+     #/lesson/topic-id               a lesson (add /practice, /video ... for one part of it)
+     #/teachers                      Teacher & Interpreter Corner
+     #/teachers/resource-id          one teaching resource                                      */
 (function () {
-  function initMobileMenu() {
-    const btn = document.getElementById("mobile-menu-btn");
-    const drawer = document.getElementById("mobile-nav-drawer");
-    if (!btn || !drawer) return;
+  "use strict";
 
-    btn.addEventListener("click", () => {
-      const open = drawer.hidden;
-      drawer.hidden = !open;
-      btn.setAttribute("aria-expanded", String(open));
-    });
+  const { say, fillPage } = IDC.i18n;
+  const main = document.getElementById("main");
+  const positions = {};
+  let shown = { address: null, lesson: null };
+  let followedLink = false;
 
-    drawer.querySelectorAll("a").forEach((link) => {
-      link.addEventListener("click", () => {
-        drawer.hidden = true;
-        btn.setAttribute("aria-expanded", "false");
-      });
+  function parse() {
+    const [path, query] = window.location.hash.replace(/^#\/?/, "").split("?");
+    return { parts: path.split("/").filter(Boolean).map(decode), query: new URLSearchParams(query || "") };
+  }
+
+  function decode(text) {
+    try {
+      return decodeURIComponent(text);
+    } catch (error) {
+      return text;
+    }
+  }
+
+  function draw({ parts, query }) {
+    const [page, first, second, third] = parts;
+    const { views } = IDC;
+    if (!page) return views.home(main);
+    if (page === "classes") return views.classes(main);
+    if (page === "class" && second) return views.topics(main, first, second, third);
+    if (page === "class") return views.subjects(main, first);
+    if (page === "lesson") return views.lesson(main, first);
+    if (page === "teachers" && first) return views.resourcePage(main, first);
+    if (page === "teachers") return views.teachers(main, { topic: query.get("topic"), kind: query.get("kind") });
+    return views.notFound(main);
+  }
+
+  function markMenu(page) {
+    const active = { classes: "classes", class: "classes", lesson: "classes", teachers: "teachers" }[page] || (page ? "" : "home");
+    document.querySelectorAll("[data-menu]").forEach((link) => {
+      if (link.dataset.menu === active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
     });
   }
 
-  function updateActiveNav(routeKey) {
-    document.querySelectorAll(".nav-link").forEach((link) => {
-      const key = link.getAttribute("data-route");
-      link.classList.toggle("is-active", key === routeKey);
-    });
-  }
+  function show({ keepPlace }) {
+    const route = parse();
+    const [page, first, section] = route.parts;
+    const address = window.location.hash;
 
-  function renderRoute(preserveScroll) {
-    const mainEl = document.getElementById("main-content");
-    if (!mainEl) return;
-
-    window.IDC_PLAYERS.cleanup();
-
-    const rawHash = window.location.hash || "#/";
-    const [rawPath, rawQuery] = rawHash.replace(/^#/, "").split("?");
-    const cleanPath = rawPath || "/";
-    const queryParams = new URLSearchParams(rawQuery || "");
-    const parts = cleanPath.split("/").filter(Boolean);
-
-    let routeKey = "home";
-
-    if (parts.length === 0) {
-      routeKey = "home";
-      window.IDC_VIEWS.renderHome(mainEl);
-      document.title = "Inclusive Digital Classroom — One lesson, multiple ways to learn.";
-    } else if (parts[0] === "classes") {
-      routeKey = "classes";
-      window.IDC_VIEWS.renderClasses(mainEl);
-      document.title = "Select Class (9–12) · Inclusive Digital Classroom";
-    } else if (parts[0] === "subjects") {
-      routeKey = "classes";
-      const classId = parts[1] || "9";
-      window.IDC_VIEWS.renderSubjects(mainEl, classId);
-      document.title = `Class ${classId} Subjects · Inclusive Digital Classroom`;
-    } else if (parts[0] === "topics") {
-      routeKey = "classes";
-      const classId = parts[1] || "9";
-      const subjectId = parts[2] || "mathematics";
-      window.IDC_VIEWS.renderTopics(mainEl, classId, subjectId);
-      document.title = `Class ${classId} Topics · Inclusive Digital Classroom`;
-    } else if (parts[0] === "lesson") {
-      routeKey = "classes";
-      const topicId = decodeURIComponent(parts[1] || "");
-      window.IDC_VIEWS.renderLesson(mainEl, topicId);
-      document.title = "Lesson · Inclusive Digital Classroom";
-    } else if (parts[0] === "teacher-corner") {
-      routeKey = "teacher";
-      window.IDC_VIEWS.renderTeacherCorner(mainEl);
-      document.title = "Teacher & Interpreter Corner · Inclusive Digital Classroom";
-    } else if (parts[0] === "owner" || parts[0] === "manage") {
-      routeKey = "owner";
-      window.IDC_MANAGE.renderManage(mainEl, queryParams);
-      document.title = "Owner Portal · Inclusive Digital Classroom";
-    } else {
-      routeKey = "home";
-      window.IDC_VIEWS.renderHome(mainEl);
+    // Moving inside the lesson that is already open: scroll, do not rebuild the page.
+    if (!keepPlace && page === "lesson" && shown.lesson === first) {
+      shown.address = address;
+      if (section) IDC.views.goToSection(section);
+      else window.scrollTo({ top: 0 });
+      return;
     }
 
-    updateActiveNav(routeKey);
+    // On the very first page the keyboard starts at the top, so the skip link and the menu come first.
+    const isFirst = shown.address === null;
+    const title = draw(route);
+    document.title = page ? `${title} | ${say("siteName")}` : `${say("siteName")}: ${say("motto")}`;
+    markMenu(page);
+    shown = { address, lesson: page === "lesson" ? first : null };
+    if (keepPlace) return;
 
-    if (!preserveScroll) {
-      window.scrollTo({ top: 0, behavior: "auto" });
-      const heading = mainEl.querySelector("h1");
-      if (heading) {
-        heading.setAttribute("tabindex", "-1");
-        heading.focus({ preventScroll: true });
+    if (page === "lesson" && section && IDC.views.goToSection(section, true)) return;
+    window.scrollTo({ top: followedLink ? 0 : positions[address] || 0 });
+    const heading = main.querySelector("h1");
+    if (heading && !isFirst) heading.focus({ preventScroll: true });
+    followedLink = false;
+  }
+
+  function setUpMenu() {
+    const button = document.getElementById("menu-button");
+    const menu = document.getElementById("main-menu");
+    const open = (isOpen) => {
+      menu.classList.toggle("is-open", isOpen);
+      button.setAttribute("aria-expanded", String(isOpen));
+    };
+    button.addEventListener("click", () => open(!menu.classList.contains("is-open")));
+    menu.addEventListener("click", (event) => {
+      if (event.target.closest("a")) open(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && menu.classList.contains("is-open")) {
+        open(false);
+        button.focus();
       }
-    }
+    });
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
-    window.IDC_A11Y.init();
-    initMobileMenu();
-    await window.IDC_STORE.initPublishedData();
-    window.addEventListener("hashchange", () => renderRoute(false));
-    window.addEventListener("idc-lang-change", () => renderRoute(true));
-    renderRoute(false);
+    document.querySelectorAll("[data-icon]").forEach((element) => {
+      element.outerHTML = IDC.icon(element.dataset.icon);
+    });
+    fillPage(document);
+    setUpMenu();
+
+    document.querySelector(".skip").addEventListener("click", (event) => {
+      event.preventDefault();
+      main.focus();
+      main.scrollIntoView();
+    });
+    document.addEventListener("click", (event) => {
+      if (event.target.closest('a[href^="#/"]')) followedLink = true;
+    });
+    // Choosing the link of the part already in the address does not change the address, so scroll here.
+    document.addEventListener("click", (event) => {
+      const link = event.target.closest("[data-section-link]");
+      if (link && link.getAttribute("href") === window.location.hash) {
+        event.preventDefault();
+        IDC.views.goToSection(link.dataset.sectionLink);
+      }
+    });
+
+    try {
+      await IDC.store.ready();
+    } catch (error) {
+      main.innerHTML = '<div class="wrap page"><h1>The lessons could not be loaded</h1><p class="page-lead">Check your internet connection, then open this page again.</p></div>';
+      return;
+    }
+
+    if (IDC.store.isPreview()) {
+      document.querySelector(".site-header").insertAdjacentHTML("beforebegin", `
+        <div class="preview-bar"><div class="wrap"><span data-t="previewBar">${IDC.i18n.t("previewBar")}</span> <a href="owner.html" data-t="previewBack">${IDC.i18n.t("previewBack")}</a></div></div>`);
+    }
+
+    let scrollTimer = 0;
+    window.addEventListener("scroll", () => {
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        if (shown.address === window.location.hash) positions[window.location.hash] = window.scrollY;
+      }, 120);
+    }, { passive: true });
+    window.addEventListener("hashchange", () => show({ keepPlace: false }));
+    window.addEventListener("idc:language", () => {
+      fillPage(document);
+      show({ keepPlace: true });
+    });
+    show({ keepPlace: false });
   });
 })();

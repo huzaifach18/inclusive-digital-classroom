@@ -1,852 +1,837 @@
-/* ==========================================================================
-   Page Views (Pages 1 through 6)
-   Visitor-facing educational platform. Zero predefined content.
-   Only shows Owner edit shortcuts if the Owner session is currently unlocked.
-   Full English + Urdu bilingual UI support via IDC_I18N.
-   ========================================================================== */
+/* The pages: home, classes, subjects, chapters, lesson, and the Teacher & Interpreter Corner. */
+window.IDC = window.IDC || {};
 
-window.IDC_VIEWS = (function () {
-  function escapeHtml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+IDC.views = (function () {
+  "use strict";
+
+  const { escape } = IDC.text;
+  const { t, say, show, showBlocks, sayValue, one, read, mode } = IDC.i18n;
+  const icon = IDC.icon;
+  const store = IDC.store;
+
+  const STAGES = [
+    { label: "stageUnderstand", sections: [["intro", "secIntro"], ["goals", "secGoals"], ["explain", "secExplain"]] },
+    { label: "stageExplore", sections: [["pictures", "secPictures"], ["video", "secVideo"]] },
+    { label: "stagePractise", sections: [["examples", "secExamples"], ["practice", "secPractice"]] },
+    { label: "stageRevise", sections: [["summary", "secSummary"]] },
+  ];
+
+  const KIND_ICONS = {
+    plan: "plan", simple: "tip", words: "cards", interpreter: "sign",
+    method: "method", worksheet: "worksheet", visual: "pictures", activity: "activity",
+  };
+
+  const has = (value) => Boolean(read(value).en || read(value).ur);
+  const comma = () => (mode() === "ur" ? "، " : ", ");
+  const lessonLink = (topicId, section) => `#/lesson/${encodeURIComponent(topicId)}${section ? `/${section}` : ""}`;
+  const subjectLink = (classId, subjectId, bookId) => `#/class/${classId}/${subjectId}${bookId ? `/${encodeURIComponent(bookId)}` : ""}`;
+
+  // "Chapter 3" or "Unit 3", in the word the textbook uses.
+  function chapterLabel(book, chapter) {
+    return chapter.number ? say(book.unitWord === "unit" ? "unit" : "chapter", { n: chapter.number }) : "";
   }
 
-  function subjectIconSvg(kind) {
-    const icons = {
-      math: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="13" x2="10" y2="13"/><line x1="14" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="10" y2="17"/><line x1="14" y1="17" x2="16" y2="17"/></svg>`,
-      english: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
-      islamiyat: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
-      social: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a14 14 0 0 0 0 18"/><path d="M12 3a14 14 0 0 1 0 18"/></svg>`
-    };
-    return icons[kind] || icons.math;
+  // A label from the word list as { en, ur }, for places that show one language only.
+  function wordPair(key) {
+    const [en, ur] = IDC.i18n.WORDS[key];
+    return { en, ur };
   }
 
-  /* ------------------------------------------------------------------------
-     PAGE 1: HOMEPAGE
-     ------------------------------------------------------------------------ */
-  function renderHome(mainEl) {
-    const store = window.IDC_STORE;
-    const i18n = window.IDC_I18N;
-    const totals = store.getCounts();
+  function crumbs(items) {
+    return `
+      <nav class="crumbs" aria-label="${say("youAreHere")}">
+        <ol>${items.map(([label, address]) => `<li>${address ? `<a href="${address}">${label}</a>` : `<span aria-current="page">${label}</span>`}</li>`).join("")}</ol>
+      </nav>`;
+  }
 
-    mainEl.innerHTML = `
-      <section class="hero" aria-labelledby="home-hero-title">
-        <div class="container hero-grid">
+  function emptyState(symbol, titleKey, textKey, extra) {
+    return `
+      <div class="empty">
+        ${icon(symbol)}
+        <div>
+          <h2>${t(titleKey)}</h2>
+          <p>${t(textKey)}</p>
+          ${extra || ""}
+        </div>
+      </div>`;
+  }
+
+  /* --- Home --------------------------------------------------------------- */
+
+  function classTiles(level) {
+    return `
+      <ul class="class-tiles">
+        ${store.CLASSES.map((klass) => `
+          <li>
+            <a class="class-tile" href="#/class/${klass.id}">
+              <div class="class-number" aria-hidden="true">${klass.id}</div>
+              <div class="class-words">
+                <${level} class="class-title">${show(klass.title)}</${level}>
+                <p class="class-stage">${show(klass.stage)}</p>
+                <p class="class-subjects">${store.subjectsFor(klass.id).map((subject) => one(subject.short || subject.title)).join(comma())}</p>
+              </div>
+            </a>
+          </li>`).join("")}
+      </ul>`;
+  }
+
+  /* The picture beside the welcome text: one idea, three quarters, shown in each of the four ways. */
+  const STAR = "50,2 64,16 84,16 84,36 98,50 84,64 84,84 64,84 50,98 36,84 16,84 16,64 2,50 16,36 16,16 36,16";
+
+  const WAY_PICTURES = {
+    topic: `
+      <svg viewBox="0 0 100 100"><polygon class="p-main" points="${STAR}"/><polygon class="p-accent" points="${STAR}" transform="translate(9 9) scale(0.82)"/></svg>
+      <span class="picture-fraction" lang="en"><span>3</span><span>4</span></span>`,
+    sign: `
+      <span class="picture-video">
+        ${icon("sign")}
+        <span class="picture-caption"><span lang="en">three quarters</span> <span lang="ur">تین چوتھائی</span></span>
+      </span>`,
+    see: `
+      <svg viewBox="0 0 100 100"><path class="p-accent" d="M47 53V9a44 44 0 1 0 44 44z"/><path class="p-line" d="M55 45V6a39 39 0 0 1 39 39z"/></svg>`,
+    read: `
+      <span class="picture-words"><span lang="en">three quarters</span><span lang="ur">تین چوتھائی</span></span>`,
+    practise: `
+      <svg viewBox="0 0 100 100">${[[4, 4], [54, 4], [4, 54], [54, 54]].map(([x, y], index) => `
+        <rect class="p-line" x="${x + 2}" y="${y + 2}" width="38" height="38" rx="5"/>
+        ${index < 3 ? `<path class="p-tick" d="M${x + 11} ${y + 22}l8 9 14-18"/>` : ""}`).join("")}</svg>`,
+  };
+
+  function waysPanel() {
+    const tile = (id, name, how) => `
+      <li class="way-tile is-${id}">
+        <div class="way-picture" aria-hidden="true">${WAY_PICTURES[id]}</div>
+        <p><strong>${t(name)}</strong> <span class="way-how">${one(wordPair(how))}</span></p>
+      </li>`;
+    return `
+      <ul class="way-tiles">
+        ${tile("topic", "oneTopic", "fourWays")}
+        ${tile("sign", "waySign", "howSign")}
+        ${tile("see", "waySee", "howSee")}
+        ${tile("read", "wayRead", "howRead")}
+        ${tile("practise", "wayPractise", "howPractise")}
+      </ul>`;
+  }
+
+  // The eight kinds of teaching material, each a shortcut to its list.
+  function kindLinks() {
+    return `
+      <ul class="kind-links">
+        ${store.RESOURCE_KINDS.map((kind) => `<li><a href="#/teachers?kind=${kind}">${icon(KIND_ICONS[kind])}<span>${t(`kind_${kind}`)}</span></a></li>`).join("")}
+      </ul>`;
+  }
+
+  function home(root) {
+    root.innerHTML = `
+      <section class="hero">
+        <div class="hero-text">
+          <div class="hero-inner">
+            <p class="hero-welcome">${t("welcome")}</p>
+            <h1 tabindex="-1">${t("motto")}</h1>
+            <p class="hero-intro">${t("homeIntro")}</p>
+            <a class="button start" href="#/classes">${t("startLearning")} ${icon("arrow", "flip")}</a>
+          </div>
+        </div>
+        <div class="hero-ways">${waysPanel()}</div>
+      </section>
+      <div class="tile-band" aria-hidden="true"></div>
+
+      <section class="wrap block" aria-labelledby="choose-class">
+        <h2 id="choose-class" class="section-title">${t("chooseClass")}</h2>
+        ${classTiles("h3")}
+      </section>
+
+      <section class="teaser" aria-labelledby="teacher-teaser">
+        <div class="wrap teaser-grid">
           <div>
-            <p class="hero-motto">One lesson, multiple ways to learn.</p>
-            <h1 id="home-hero-title" class="hero-title">
-              ${i18n.bi("Welcome to the Inclusive Digital Classroom", "انکلوسیو ڈیجیٹل کلاس روم میں خوش آمدید")}
-            </h1>
-            <p class="hero-desc">
-              An accessible educational platform for <strong>Classes 9–12</strong> following the Lahore Board curriculum, designed to help students learn through clear explanations, visual diagrams, PSL videos with captions, audio with transcripts, worked examples, and interactive practice.
-            </p>
-            ${i18n.biBlock("لاہور بورڈ جماعت نہم تا بارہویں کے لیے آسان تحریر، بصری خاکوں، اشاروں کی زبان (PSL)، آڈیو اور مشقوں پر مشتمل ایک جامع تعلیمی پلیٹ فارم۔")}
+            <h2 id="teacher-teaser" class="section-title">${t("teacherTeaserTitle")}</h2>
+            <p class="teaser-text">${t("teacherTeaserText")}</p>
+            <a class="button" href="#/teachers">${t("teacherTeaserLink")}</a>
+          </div>
+          ${kindLinks()}
+        </div>
+      </section>`;
+    return say("siteName");
+  }
 
-            <div class="hero-cta-row" style="margin-top:22px;">
-              <a href="#/classes" class="btn btn-primary btn-primary-lg">
-                ${i18n.t("startLearning")}
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+  /* --- Classes and subjects ---------------------------------------------- */
+
+  function classes(root) {
+    root.innerHTML = `
+      <div class="wrap page">
+        ${crumbs([[one(wordPair("home")), "#/"], [one(wordPair("classes"))]])}
+        <h1 tabindex="-1">${t("whichClass")}</h1>
+        ${classTiles("h2")}
+      </div>`;
+    return say("whichClass");
+  }
+
+  // What is inside a subject: the lessons that are ready, or else how many chapters are listed.
+  function subjectCount(classId, subjectId) {
+    const ready = store.readyLessons({ classId, subjectId }).length;
+    if (ready) return `<span class="ready-mark">${icon("check")} ${t(ready === 1 ? "lessonReadyOne" : "lessonReadyMany", { n: ready })}</span>`;
+    const books = store.booksFor(classId, subjectId);
+    const count = books.reduce((sum, book) => sum + book.chapters.length, 0);
+    if (!count) return "";
+    const word = books[0].unitWord === "unit" ? "unitCount" : "chapterCount";
+    return `<span>${t(`${word}${count === 1 ? "One" : "Many"}`, { n: count })}</span>`;
+  }
+
+  function subjects(root, classId) {
+    const klass = store.findClass(classId);
+    if (!klass) return notFound(root);
+    root.innerHTML = `
+      <div class="wrap page">
+        ${crumbs([[one(wordPair("home")), "#/"], [one(wordPair("classes")), "#/classes"], [one(klass.title)]])}
+        <h1 tabindex="-1">${show(klass.title)}</h1>
+        <p class="page-lead">${t("chooseSubject")}</p>
+        <ul class="copies">
+          ${store.subjectsFor(classId).map((subject) => `
+            <li>
+              <a class="copy" data-subject="${subject.id}" href="${subjectLink(classId, subject.id)}">
+                <div class="copy-spine" aria-hidden="true"></div>
+                <div class="copy-label">
+                  ${icon(subject.id)}
+                  <h2 class="copy-subject">${show(subject.title)}</h2>
+                  <p class="copy-line">${show(klass.title)}</p>
+                </div>
+                <p class="copy-about">${show(subject.about)}</p>
+                <div class="copy-foot">${subjectCount(classId, subject.id)}${icon("arrow", "flip")}</div>
               </a>
-              <a href="#/teacher-corner" class="btn btn-secondary">
-                ${i18n.t("navTeacher")}
-              </a>
-            </div>
-
-            <div class="hero-meta-strip">
-              <span class="hero-meta-item">${totals.chapters} ${i18n.bi("Chapters", "ابواب")}</span>
-              <span class="hero-meta-item">${totals.topics} ${i18n.bi("Topics", "عنوانات")}</span>
-              <span class="hero-meta-item">${totals.lessons} ${i18n.bi("Lessons", "اسباق")}</span>
-              <span class="hero-meta-item">${totals.resources} ${i18n.bi("Teacher Resources", "تدریسی مواد")}</span>
-            </div>
-          </div>
-
-          <div class="hero-visual-card">
-            ${window.IDC_DIAGRAMS.renderHeroConceptDiagram()}
-            <div class="hero-visual-caption">
-              <span><strong>${i18n.bi("Learning Journey:", "تعلیمی سفر:")}</strong> Class → Subject → Chapter → Lesson</span>
-              <a href="#/teacher-corner" style="font-weight:700; color:var(--brand-primary-ink); white-space:nowrap;">${i18n.bi("Teacher Corner →", "استاد کارنر →")}</a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="page-section" aria-labelledby="home-classes-heading">
-        <div class="container">
-          <div class="section-header" style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
-            <div>
-              <span class="eyebrow">${i18n.bi("Step 1 of Your Learning Journey", "پہلا مرحلہ")}</span>
-              <h2 id="home-classes-heading" class="page-title" style="font-size:1.85rem; margin-bottom:4px;">${i18n.t("selectClass")}</h2>
-              <p class="page-lead" style="font-size:1rem;">${i18n.bi("Choose a class to view available subjects and chapters.", "مضامین اور ابواب دیکھنے کے لیے اپنی جماعت منتخب کریں۔")}</p>
-            </div>
-            <a href="#/classes" class="btn btn-ghost">${i18n.bi("View All Classes →", "تمام جماعتیں →")}</a>
-          </div>
-
-          <div class="grid-4">
-            ${store.STRUCTURAL_CLASSES.map((cls) => {
-              const counts = store.getClassCounts(cls.id);
-              return `
-                <a href="#/subjects/${cls.id}" class="class-card">
-                  <div>
-                    <span class="class-number">${cls.id}</span>
-                    <h3 class="class-card-title">${i18n.bi(cls.title, cls.urduTitle)}</h3>
-                    <p style="margin:0 0 8px; font-size:0.84rem; font-weight:700; color:var(--brand-ochre-dark);">${cls.level}</p>
-                    <p class="class-card-sub">
-                      ${counts.chapters > 0
-                        ? `${counts.chapters} chapters · ${counts.topics} topics`
-                        : i18n.t("noSyllabus")}
-                    </p>
-                  </div>
-                  <div class="class-card-footer">
-                    <span>${counts.subjects} ${i18n.bi("Subjects", "مضامین")}</span>
-                    <span>${i18n.bi("Open →", "کھولیں →")}</span>
-                  </div>
-                </a>
-              `;
-            }).join("")}
-          </div>
-        </div>
-      </section>
-
-      <section class="page-section" style="padding-top:8px;" aria-labelledby="home-pillars-heading">
-        <div class="container">
-          <div class="section-header">
-            <span class="eyebrow">${i18n.bi("Accessible Lesson Architecture", "جامع سبق کا ڈھانچہ")}</span>
-            <h2 id="home-pillars-heading" class="page-title" style="font-size:1.75rem;">${i18n.bi("Four Stages Inside Every Lesson", "ہر سبق کے چار مراحل")}</h2>
-          </div>
-
-          <div class="grid-4">
-            <div class="pillar-card">
-              <div class="pillar-icon" aria-hidden="true">1</div>
-              <h3 class="pillar-title">${i18n.t("understand")}</h3>
-              <p class="pillar-desc">${i18n.bi("Topic introduction, learning objectives, simple English explanation, Urdu support, and vocabulary.", "سبق کا تعارف، مقاصد، آسان وضاحت اور اہم الفاظ۔")}</p>
-            </div>
-            <div class="pillar-card">
-              <div class="pillar-icon" aria-hidden="true">2</div>
-              <h3 class="pillar-title">${i18n.t("explore")}</h3>
-              <p class="pillar-desc">${i18n.bi("Visual diagrams, illustrations, captioned PSL interpreter videos, and audio with transcripts.", "بصری خاکے، اشاروں کی زبان (PSL) کی ویڈیو اور آڈیو متن۔")}</p>
-            </div>
-            <div class="pillar-card">
-              <div class="pillar-icon" aria-hidden="true">3</div>
-              <h3 class="pillar-title">${i18n.t("practise")}</h3>
-              <p class="pillar-desc">${i18n.bi("Step-by-step worked examples alongside MCQs, blanks, step ordering, and matching.", "حل شدہ مثالیں اور interactive مشقی سوالات۔")}</p>
-            </div>
-            <div class="pillar-card">
-              <div class="pillar-icon" aria-hidden="true">4</div>
-              <h3 class="pillar-title">${i18n.t("revise")}</h3>
-              <p class="pillar-desc">${i18n.bi("Lesson summary rules, key formulas, and exam revision points for students and parents.", "اہم نکات، فارمولے اور امتحان کی تیاری کا خلاصہ۔")}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="page-section" style="padding-top:8px;">
-        <div class="container">
-          <div class="quick-banner">
-            <div>
-              <span class="badge badge-teal" style="margin-bottom:8px;">${i18n.bi("For Teachers, PSL Interpreters & Caregivers", "اساتذہ، PSL مترجمین اور والدین کے لیے")}</span>
-              <h2 style="margin:0 0 6px; font-size:1.4rem;">${i18n.t("teacherTitle")}</h2>
-              <p style="margin:0; color:var(--ink-secondary); max-width:60ch;">
-                ${i18n.bi("Browse lesson plans, interpreter support notes, printable worksheets, and visual classroom materials organised by class and topic.", "جماعت اور موضوع کے مطابق سبق کے منصوبے، مترجم نوٹس اور ورک شیٹس حاصل کریں۔")}
-              </p>
-            </div>
-            <a href="#/teacher-corner" class="btn btn-primary" style="flex-shrink:0;">${i18n.bi("Open Teacher Corner", "کارنر کھولیں")}</a>
-          </div>
-        </div>
-      </section>
-    `;
+            </li>`).join("")}
+        </ul>
+      </div>`;
+    return sayValue(klass.title);
   }
 
-  /* ------------------------------------------------------------------------
-     PAGE 2: CLASS SELECTION
-     ------------------------------------------------------------------------ */
-  function renderClasses(mainEl) {
-    const store = window.IDC_STORE;
-    const i18n = window.IDC_I18N;
+  /* --- Chapters and topics ------------------------------------------------ */
 
-    mainEl.innerHTML = `
-      <section class="page-section">
-        <div class="container">
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="#/">${i18n.t("navHome")}</a> <span aria-hidden="true">›</span> <span>${i18n.t("selectClass")}</span>
-          </nav>
+  function topics(root, classId, subjectId, bookId) {
+    const klass = store.findClass(classId);
+    const subject = klass && store.subjectsFor(classId).find((item) => item.id === subjectId);
+    if (!subject) return notFound(root);
+    const books = store.booksFor(classId, subjectId);
+    const book = books.find((item) => item.id === bookId) || books[0];
+    const ready = store.readyLessons({ classId, subjectId });
+    const bookName = (item) => (has(item.title) ? show(item.title) : `${say("book")} ${books.indexOf(item) + 1}`);
 
-          <div class="section-header">
-            <span class="eyebrow">Lahore Board (SSC &amp; HSSC)</span>
-            <h1 class="page-title">${i18n.t("selectClass")}</h1>
-            <p class="page-lead">${i18n.bi("Choose your class to browse subjects, chapters, and lessons.", "اپنی جماعت منتخب کر کے مضامین اور اسباق دیکھیں۔")}</p>
-          </div>
-
-          <div class="grid-2">
-            ${store.STRUCTURAL_CLASSES.map((cls) => {
-              const counts = store.getClassCounts(cls.id);
-              return `
-                <a href="#/subjects/${cls.id}" class="class-card" style="padding:28px;">
-                  <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px;">
-                      <span class="class-number" style="margin-bottom:0; width:56px; height:56px; font-size:1.5rem;">${cls.id}</span>
-                      <span class="badge ${counts.chapters > 0 ? "badge-teal" : "badge-muted"}">
-                        ${counts.chapters > 0 ? `${counts.chapters} Chapters · ${counts.topics} Topics` : i18n.bi("No Content Yet", "مواد موجود نہیں")}
-                      </span>
-                    </div>
-                    <h2 class="class-card-title" style="font-size:1.55rem;">${i18n.bi(cls.title, cls.urduTitle)}</h2>
-                    <p style="margin:0 0 8px; font-weight:700; color:var(--brand-ochre-dark);">${cls.level}</p>
-                    <p class="class-card-sub" style="font-size:0.98rem;">
-                      ${counts.chapters > 0
-                        ? `Contains ${counts.subjects} subject(s) with chapters and topics.`
-                        : i18n.t("noSyllabus")}
-                    </p>
-                  </div>
-                  <div class="class-card-footer">
-                    <span>Mathematics · English · Islamiyat · Social Studies</span>
-                    <span>${i18n.bi("Open Subjects →", "مضامین کھولیں →")}</span>
-                  </div>
-                </a>
-              `;
-            }).join("")}
+    root.innerHTML = `
+      <div data-subject="${subject.id}">
+        <div class="subject-head">
+          <div class="wrap">
+            ${crumbs([[one(wordPair("home")), "#/"], [one(wordPair("classes")), "#/classes"], [one(klass.title), `#/class/${classId}`], [one(subject.title)]])}
+            <h1 tabindex="-1">${show({ en: `${klass.title.en} ${subject.title.en}`, ur: `${subject.title.ur}، ${klass.title.ur}` })}</h1>
+            ${books.length > 1 ? `
+              <nav class="book-tabs" aria-label="${say("book")}">
+                ${books.map((item) => `<a href="${subjectLink(classId, subjectId, item.id)}" ${item === book ? 'aria-current="true"' : ""}>${bookName(item)}</a>`).join("")}
+              </nav>` : ""}
           </div>
         </div>
-      </section>
-    `;
-  }
-
-  /* ------------------------------------------------------------------------
-     PAGE 3: SUBJECTS PAGE
-     ------------------------------------------------------------------------ */
-  function renderSubjects(mainEl, classId) {
-    const store = window.IDC_STORE;
-    const i18n = window.IDC_I18N;
-    const data = store.loadData();
-    const cls = store.STRUCTURAL_CLASSES.find((c) => c.id === classId) || store.STRUCTURAL_CLASSES[0];
-    const classSyllabus = data.syllabus[cls.id] || {};
-
-    mainEl.innerHTML = `
-      <section class="page-section">
-        <div class="container">
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="#/">${i18n.t("navHome")}</a> <span aria-hidden="true">›</span>
-            <a href="#/classes">${i18n.t("navClasses")}</a> <span aria-hidden="true">›</span>
-            <span>${i18n.bi(cls.title, cls.urduTitle)}</span>
-          </nav>
-
-          <div class="section-header">
-            <span class="eyebrow">${cls.level}</span>
-            <h1 class="page-title">${i18n.bi(cls.title, cls.urduTitle)} — ${i18n.t("selectSubject")}</h1>
-            <p class="page-lead">${i18n.bi("Choose a subject to view its chapters and topics.", "ابواب اور عنوانات دیکھنے کے لیے مضمون منتخب کریں۔")}</p>
-          </div>
-
-          <div class="grid-2">
-            ${store.STRUCTURAL_SUBJECTS.map((meta) => {
-              const subData = classSyllabus[meta.id];
-              const chapters = subData ? subData.chapters || [] : [];
-              const topicCount = chapters.reduce((sum, ch) => sum + (ch.topics ? ch.topics.length : 0), 0);
-              return `
-                <a href="#/topics/${cls.id}/${meta.id}" class="subject-card">
-                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
-                    <div class="subject-icon-box">${subjectIconSvg(meta.icon)}</div>
-                    <span class="badge ${chapters.length > 0 ? "badge-teal" : "badge-muted"}">
-                      ${chapters.length > 0 ? `${chapters.length} Chapters · ${topicCount} Topics` : i18n.bi("0 Chapters", "0 ابواب")}
-                    </span>
-                  </div>
-                  <div>
-                    <h2 style="margin:0 0 6px; font-size:1.35rem; font-weight:800;">
-                      ${i18n.bi(meta.name, meta.urduName)}
-                    </h2>
-                    <p style="margin:0; color:var(--ink-secondary);">
-                      ${subData && subData.trackNote ? escapeHtml(subData.trackNote) : i18n.bi("No syllabus chapters added for this subject yet.", "اس مضمون کے ابواب ابھی شامل نہیں کیے گئے۔")}
-                    </p>
-                  </div>
-                  <div class="class-card-footer">
-                    <span>${i18n.t("browseChapters")}</span>
-                    <span>${i18n.bi("Select →", "منتخب کریں →")}</span>
-                  </div>
-                </a>
-              `;
-            }).join("")}
-          </div>
+        <div class="wrap page">
+          ${ready.length ? `
+            <section class="ready-now" aria-labelledby="ready-now">
+              <h2 id="ready-now">${t("readyNow")}</h2>
+              <ul>${ready.map((place) => `
+                <li><a class="ready-link" href="${lessonLink(place.topic.id)}">
+                  <span class="ready-title">${show(place.topic.title)}</span>
+                  <span class="ready-where">${[chapterLabel(place.book, place.chapter), one(place.chapter.title)].filter(Boolean).join(": ")}</span>
+                  ${icon("arrow", "flip")}
+                </a></li>`).join("")}</ul>
+            </section>` : ""}
+          ${book ? `
+            <div class="contents-head">
+              <h2>${t("chaptersAndTopics")}</h2>
+              <div class="field search" role="search">
+                <label for="topic-search">${t("findTopic")}</label>
+                <span class="search-box">${icon("search")}<input class="input" id="topic-search" type="search" autocomplete="off" placeholder="${escape(say("findTopicExample"))}"></span>
+              </div>
+            </div>
+            <p class="book-line">${has(book.title) ? `${show(book.title)}. ` : ""}${t(ready.length ? "readyLegend" : "noneReadyYet")}</p>
+            <p class="found" role="status" data-found></p>
+            <div data-contents></div>` : emptyState("chapters", "noChaptersTitle", "noChaptersText", otherSubjects(klass, subject))}
         </div>
-      </section>
-    `;
+      </div>`;
+
+    if (book) startContents(root, books, book, bookName);
+    return `${sayValue(klass.title)} ${sayValue(subject.title)}`;
   }
 
-  /* ------------------------------------------------------------------------
-     PAGE 4: SUBJECT TOPICS PAGE
-     ------------------------------------------------------------------------ */
-  function renderTopics(mainEl, classId, subjectId) {
-    const store = window.IDC_STORE;
-    const i18n = window.IDC_I18N;
-    const isOwner = store.isOwnerUnlocked();
-    const data = store.loadData();
-    const cls = store.STRUCTURAL_CLASSES.find((c) => c.id === classId) || store.STRUCTURAL_CLASSES[0];
-    const meta = store.STRUCTURAL_SUBJECTS.find((s) => s.id === subjectId) || store.STRUCTURAL_SUBJECTS[0];
-    const subjectSyllabus = (data.syllabus[cls.id] && data.syllabus[cls.id][meta.id]) || {
-      trackNote: "",
-      chapters: []
+  function otherSubjects(klass, current) {
+    const others = store.subjectsFor(klass.id).filter((item) => item !== current);
+    if (!others.length) return "";
+    return `
+      <p>${t("otherSubjects", { s: sayValue(klass.title) })}
+        ${others.map((item) => `<a href="${subjectLink(klass.id, item.id)}">${one(item.title)}</a>`).join(comma())}</p>`;
+  }
+
+  // The list of chapters, and the search box that filters it.
+  function startContents(root, books, book, bookName) {
+    const contents = root.querySelector("[data-contents]");
+    const found = root.querySelector("[data-found]");
+    const search = root.querySelector("#topic-search");
+
+    const topicRow = (topic) => {
+      const number = topic.number ? `<span class="topic-number">${escape(topic.number)}</span>` : "";
+      const title = `<span class="topic-title">${show(topic.title)}</span>`;
+      return store.isReady(topic.id)
+        ? `<li class="topic is-ready">${number}${title}<a class="button small" href="${lessonLink(topic.id)}" aria-label="${escape(`${say("openLesson")}: ${sayValue(topic.title)}`)}">${t("openLesson")}</a></li>`
+        : `<li class="topic">${number}${title}</li>`;
     };
 
-    mainEl.innerHTML = `
-      <section class="page-section">
-        <div class="container">
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="#/">${i18n.t("navHome")}</a> <span aria-hidden="true">›</span>
-            <a href="#/classes">${i18n.t("navClasses")}</a> <span aria-hidden="true">›</span>
-            <a href="#/subjects/${cls.id}">${i18n.bi(cls.title, cls.urduTitle)}</a> <span aria-hidden="true">›</span>
-            <span>${i18n.bi(meta.name, meta.urduName)}</span>
-          </nav>
+    // In some books, such as English, each unit is a single lesson. Those are shown as a plain list.
+    const isSingle = (chapter) => (chapter.topics || []).length === 1 && read(chapter.topics[0].title).en === read(chapter.title).en;
 
-          <div class="section-header" style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
-            <div>
-              <span class="eyebrow">${escapeHtml(subjectSyllabus.trackNote || `${cls.title} · ${meta.name}`)}</span>
-              <h1 class="page-title">${i18n.bi(cls.title, cls.urduTitle)} · ${i18n.bi(meta.name, meta.urduName)}</h1>
-              <p class="page-lead">${i18n.bi("Open a chapter to view its topics, or search below.", "کسی باب کو کھولیں یا نیچے تلاش کریں۔")}</p>
-            </div>
-            ${isOwner ? `<a href="#/owner?tab=syllabus" class="btn btn-primary">Owner: Add Chapters / Topics</a>` : ""}
-          </div>
-
-          <div class="search-bar-wrap">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <label for="topic-search-input" class="sr-only">Search chapters or topics</label>
-            <input id="topic-search-input" class="search-input" type="search" placeholder="Search chapters or topics...">
-          </div>
-
-          <div id="chapters-container" class="chapter-accordion"></div>
-        </div>
-      </section>
-    `;
-
-    const chaptersEl = mainEl.querySelector("#chapters-container");
-    const searchInput = mainEl.querySelector("#topic-search-input");
-
-    function renderChapterList(filterQuery) {
-      const chapters = subjectSyllabus.chapters || [];
-      if (chapters.length === 0) {
-        chaptersEl.innerHTML = `
-          <div class="empty-state-card">
-            <h2 class="empty-state-title">${i18n.bi(`No Chapters Available for ${cls.title} ${meta.name} Yet`, "اس مضمون کے ابواب ابھی دستیاب نہیں ہیں")}</h2>
-            <p class="empty-state-desc">
-              ${i18n.bi("The syllabus content for this subject has not been published by the owner yet.", "اس مضمون کا نصاب ابھی شائع نہیں کیا گیا۔")}
-            </p>
-            <a href="#/subjects/${cls.id}" class="btn btn-secondary">${i18n.bi("Back to Subjects", "مضامین پر واپس جائیں")}</a>
-          </div>
-        `;
-        return;
+    const chapterBlock = (item, chapter, open, list = chapter.topics || []) => {
+      const number = `<span class="chapter-number"><span class="unseen">${chapterLabel(item, chapter)}</span><span aria-hidden="true">${escape(chapter.number || item.chapters.indexOf(chapter) + 1)}</span></span>`;
+      const title = `<span class="chapter-title">${show(chapter.title)}</span>`;
+      if (isSingle(chapter)) {
+        const [topic] = chapter.topics;
+        return `<div class="chapter is-single">${number}${title}${store.isReady(topic.id) ? `<a class="button small" href="${lessonLink(topic.id)}">${t("openLesson")}</a>` : ""}</div>`;
       }
+      return `
+        <details class="chapter" ${open ? "open" : ""}>
+          <summary>
+            ${number}${title}
+            <span class="chapter-count">${list.length ? t(list.length === 1 ? "topicCountOne" : "topicCountMany", { n: list.length }) : ""}</span>
+            ${icon("down", "chevron")}
+          </summary>
+          ${list.length ? `<ul class="topics">${list.map(topicRow).join("")}</ul>` : `<p class="topics-coming">${t("topicsComing")}</p>`}
+        </details>`;
+    };
 
-      const q = (filterQuery || "").trim().toLowerCase();
-      const filtered = chapters.map((ch) => {
-        const chMatch = `${ch.number || ""} ${ch.title || ""}`.toLowerCase().includes(q);
-        const matchingTopics = chMatch
-          ? (ch.topics || [])
-          : (ch.topics || []).filter((t) => (t.title || "").toLowerCase().includes(q));
-        return { ...ch, topics: matchingTopics };
-      }).filter((ch) => !q || `${ch.number || ""} ${ch.title || ""}`.toLowerCase().includes(q) || ch.topics.length > 0);
-
-      if (filtered.length === 0) {
-        chaptersEl.innerHTML = `<div class="card"><p style="margin:0; font-weight:700;">No chapters or topics matched "${escapeHtml(filterQuery)}".</p></div>`;
-        return;
-      }
-
-      chaptersEl.innerHTML = filtered.map((ch, idx) => {
-        const startOpen = q.length > 0 || idx === 0;
-        return `
-          <article class="chapter-item">
-            <button type="button" class="chapter-trigger" aria-expanded="${startOpen}" data-ch-toggle="${ch.id}">
-              <div>
-                <span style="color:var(--brand-ochre-dark); font-size:0.86rem; display:block;">${escapeHtml(ch.number)}</span>
-                <span>${escapeHtml(ch.title)}</span>
-                ${ch.urduTitle ? `<span class="urdu-inline">${escapeHtml(ch.urduTitle)}</span>` : ""}
-              </div>
-              <div class="chapter-meta">
-                <span class="badge badge-muted">${ch.topics.length} Topics</span>
-                <svg class="chapter-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-              </div>
-            </button>
-            <div class="chapter-body" ${startOpen ? "" : "hidden"}>
-              ${ch.topics.length === 0 ? `<p style="margin:0; font-size:0.9rem; color:var(--ink-muted);">No topics added to this chapter yet.</p>` : `
-                <ul class="topic-list">
-                  ${ch.topics.map((t) => {
-                    const hasLesson = Boolean(data.lessons[t.id]);
-                    return `
-                      <li class="topic-row ${hasLesson ? "topic-row-ready" : ""}">
-                        <div>
-                          <strong>${escapeHtml(t.title)}</strong>
-                          <span class="badge ${hasLesson ? "badge-teal" : "badge-muted"}" style="margin-left:8px;">
-                            ${hasLesson ? i18n.bi("Lesson Ready", "سبق تیار ہے") : i18n.bi("Coming Soon", "جلد دستیاب")}
-                          </span>
-                          ${t.urduTitle ? `<div class="urdu-block" style="margin-top:6px;">${escapeHtml(t.urduTitle)}</div>` : ""}
-                        </div>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                          <a href="#/lesson/${encodeURIComponent(t.id)}" class="btn btn-sm btn-primary">${i18n.t("openLesson")} →</a>
-                          ${isOwner ? `<a href="#/owner?tab=lesson&topic=${encodeURIComponent(t.id)}" class="btn btn-sm btn-secondary">Edit Lesson</a>` : ""}
-                        </div>
-                      </li>
-                    `;
-                  }).join("")}
-                </ul>
-              `}
-            </div>
-          </article>
-        `;
-      }).join("");
-
-      chaptersEl.querySelectorAll("[data-ch-toggle]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const expanded = btn.getAttribute("aria-expanded") === "true";
-          btn.setAttribute("aria-expanded", String(!expanded));
-          const body = btn.nextElementSibling;
-          if (body) body.hidden = expanded;
-        });
-      });
+    function drawAll() {
+      found.innerHTML = "";
+      contents.innerHTML = book.chapters.map((chapter) => chapterBlock(book, chapter, (chapter.topics || []).some((topic) => store.isReady(topic.id)))).join("");
     }
 
-    searchInput.addEventListener("input", () => renderChapterList(searchInput.value));
-    renderChapterList("");
+    function drawSearch(words) {
+      const matches = (item) => {
+        const { en, ur } = read(item.title);
+        return words.every((word) => `${item.number || ""} ${en} ${ur}`.toLowerCase().includes(word));
+      };
+      let count = 0;
+      const html = books.map((item) => {
+        const chapters = item.chapters.map((chapter) => {
+          const chosen = (chapter.topics || []).filter(matches);
+          if (!matches(chapter) && !chosen.length) return "";
+          count += isSingle(chapter) ? 1 : chosen.length || 1;
+          return chapterBlock(item, chapter, true, chosen.length ? chosen : undefined);
+        }).join("");
+        return chapters ? `${books.length > 1 ? `<h3 class="found-book">${bookName(item)}</h3>` : ""}${chapters}` : "";
+      }).join("");
+      contents.innerHTML = html;
+      found.innerHTML = count ? t(count === 1 ? "foundOne" : "foundMany", { n: count }) : t("foundNone", { s: search.value.trim() });
+    }
+
+    search.addEventListener("input", () => {
+      const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (words.length) drawSearch(words);
+      else drawAll();
+    });
+    drawAll();
   }
 
-  /* ------------------------------------------------------------------------
-     PAGE 5: INDIVIDUAL LESSON PAGE
-     ------------------------------------------------------------------------ */
-  function renderLesson(mainEl, topicId) {
-    const store = window.IDC_STORE;
-    const i18n = window.IDC_I18N;
-    const isOwner = store.isOwnerUnlocked();
-    const data = store.loadData();
-    const ctx = store.findTopicContext(topicId);
-    const savedLesson = data.lessons[topicId];
+  /* --- Lesson ------------------------------------------------------------- */
 
-    if (!ctx && !savedLesson) {
-      mainEl.innerHTML = `
-        <section class="page-section">
-          <div class="container">
-            <nav class="breadcrumb" aria-label="Breadcrumb">
-              <a href="#/">${i18n.t("navHome")}</a> <span aria-hidden="true">›</span> <span>Lesson</span>
-            </nav>
-            <div class="empty-state-card">
-              <h1 class="empty-state-title" style="font-size:1.5rem;">${i18n.bi("Lesson Not Available", "یہ سبق دستیاب نہیں ہے")}</h1>
-              <p class="empty-state-desc">
-                ${i18n.bi("This lesson has not been published yet.", "یہ سبق ابھی شائع نہیں کیا گیا۔")}
-              </p>
-              <a href="#/classes" class="btn btn-primary">${i18n.bi("Browse Classes", "جماعتیں دیکھیں")}</a>
-            </div>
-          </div>
-        </section>
-      `;
+  const inEnglish = (text) => `<span lang="en" dir="ltr">${escape(text)}</span>`;
+  const inUrdu = (text) => (text ? `<span lang="ur" dir="rtl">${escape(text)}</span>` : "");
+  const listOf = (items, tag, className) => `<${tag}${className ? ` class="${className}"` : ""}>${items.map((item) => `<li>${show(item)}</li>`).join("")}</${tag}>`;
+
+  function wordsTable(words) {
+    if (!words.length) return "";
+    const showUrdu = mode() !== "ur";
+    const withSigns = words.some((item) => item.sign);
+    return `
+      <h3>${t("importantWords")}</h3>
+      <div class="table-scroll">
+        <table class="words">
+          <thead><tr>
+            <th scope="col">${t("word")}</th>
+            <th scope="col">${showUrdu ? t("urduWord") : '<span lang="en">English</span>'}</th>
+            <th scope="col">${t("meaning")}</th>
+            ${withSigns ? `<th scope="col">${t("signColumn")}</th>` : ""}
+          </tr></thead>
+          <tbody>${words.map((item) => {
+            const { en, ur } = read(item.word);
+            return `
+              <tr>
+                <th scope="row">${showUrdu ? inEnglish(en) || inUrdu(ur) : inUrdu(ur) || inEnglish(en)}</th>
+                <td>${showUrdu ? inUrdu(ur) : inEnglish(en)}</td>
+                <td>${show(item.meaning)}</td>
+                ${withSigns ? `<td>${item.sign
+                  ? `<a class="sign-link" href="${escape(item.sign)}" target="_blank" rel="noopener" aria-label="${escape(say("seeSignFor", { s: sayValue(item.word) }))}">${icon("sign")} ${t("seeSign")}</a>`
+                  : `<span class="hint">${t("noSign")}</span>`}</td>` : ""}
+              </tr>`;
+          }).join("")}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function pictureBlock(picture, index) {
+    const alt = sayValue(picture.title) || sayValue(picture.caption);
+    return `
+      <figure class="picture">
+        ${has(picture.title) ? `<h3>${show(picture.title)}</h3>` : ""}
+        <img data-picture="${index}" alt="${escape(alt)}" ${picture.width && picture.height ? `width="${Number(picture.width)}" height="${Number(picture.height)}"` : ""} loading="lazy">
+        ${has(picture.caption) ? `<figcaption>${show(picture.caption)}</figcaption>` : ""}
+      </figure>`;
+  }
+
+  function youTubeId(address) {
+    const match = String(address || "").match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/|youtube-nocookie\.com\/embed\/)([\w-]{11})/);
+    return match ? match[1] : "";
+  }
+
+  // Plain captions become one caption for the whole video; WebVTT and SRT keep their own timing.
+  function captionFile(text) {
+    const clean = String(text || "").trim();
+    const vtt = clean.startsWith("WEBVTT")
+      ? clean
+      : /-->/.test(clean)
+        ? `WEBVTT\n\n${clean.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`
+        : `WEBVTT\n\n00:00:00.000 --> 10:00:00.000\n${clean.replace(/\n{2,}/g, "\n")}`;
+    return URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
+  }
+
+  const stripTimings = (text) => String(text || "")
+    .replace(/^WEBVTT.*$/m, "")
+    .replace(/^\d+\s*$/gm, "")
+    .replace(/^.*-->.*$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  const videoName = (video) => (has(video.title) ? sayValue(video.title) : say(video.isPsl ? "pslVideo" : "video"));
+
+  async function startVideo(slot, video) {
+    const id = youTubeId(video.link);
+    const captions = read(video.captions);
+    const name = escape(videoName(video));
+    if (id) {
+      slot.innerHTML = `
+        <div class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?cc_load_policy=1&rel=0" title="${name}" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen; encrypted-media; picture-in-picture" loading="lazy"></iframe></div>
+        <p><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">${t("videoOpen")}</a></p>`;
       return;
     }
+    const address = await store.mediaUrl(video.src || video.link);
+    if (!address) {
+      slot.innerHTML = `<p class="message">${t("videoProblem")}</p>`;
+      return;
+    }
+    const tracks = ["en", "ur"].filter((lang) => captions[lang]).map((lang) => `
+      <track kind="captions" srclang="${lang}" label="${lang === "ur" ? "اردو" : "English"}" src="${captionFile(captions[lang])}" ${lang === (mode() === "ur" ? "ur" : "en") || !captions.en ? "default" : ""}>`).join("");
+    slot.innerHTML = `
+      <video controls playsinline preload="metadata" src="${escape(address)}" aria-label="${name}">${tracks}</video>
+      <p class="message" data-video-problem hidden>${t("videoProblem")} <a href="${escape(address)}" target="_blank" rel="noopener">${t("videoOpen")}</a></p>`;
+    slot.querySelector("video").addEventListener("error", () => {
+      slot.querySelector("[data-video-problem]").hidden = false;
+    });
+  }
 
-    const classId = (savedLesson && savedLesson.classId) || (ctx && ctx.classId) || "9";
-    const subjectId = (savedLesson && savedLesson.subjectId) || (ctx && ctx.subjectId) || "mathematics";
-    const clsMeta = store.STRUCTURAL_CLASSES.find((c) => c.id === classId) || store.STRUCTURAL_CLASSES[0];
-    const subMeta = store.STRUCTURAL_SUBJECTS.find((s) => s.id === subjectId) || store.STRUCTURAL_SUBJECTS[0];
-    const chapterTitle = (savedLesson && savedLesson.chapterTitle) || (ctx ? `${ctx.chapter.number}: ${ctx.chapter.title}` : "Chapter");
-    const topicTitle = (savedLesson && savedLesson.topicTitle) || (ctx ? ctx.topic.title : "Topic");
-    const urduTitle = (savedLesson && savedLesson.urduTitle) || (ctx ? ctx.topic.urduTitle : "");
+  function videoBlock(video, index) {
+    const captions = read(video.captions);
+    return `
+      <div class="video-block">
+        <h3>${has(video.title) ? show(video.title) : t(video.isPsl ? "pslVideo" : "video")}</h3>
+        <div class="video-place" data-video="${index}"></div>
+        ${video.isPsl && has(video.reviewer) ? `<p class="hint">${t("pslReviewed", { s: sayValue(video.reviewer) })}</p>` : ""}
+        ${captions.en || captions.ur ? `<details class="more"><summary>${t("captionsText")}</summary><div class="plain-captions">${showBlocks({ en: stripTimings(captions.en), ur: stripTimings(captions.ur) })}</div></details>` : ""}
+      </div>`;
+  }
 
-    const lesson = savedLesson || {
-      id: topicId,
-      intro: "",
-      urduIntro: "",
-      objectives: [],
-      explanationSections: [],
-      vocabulary: [],
-      visuals: [],
-      pslVideo: {},
-      audio: {},
-      workedExamples: [],
-      activities: {},
-      summary: { rules: [], examTips: [] }
+  function signLinks(signs) {
+    return `
+      <h3>${t("signsTitle")}</h3>
+      <p class="lead-line">${t("signsText")}</p>
+      <ul class="sign-links">
+        ${signs.map((sign) => `
+          <li><a href="${escape(sign.url)}" target="_blank" rel="noopener" aria-label="${escape(say("seeSignFor", { s: sayValue(sign.word) }))}">
+            ${icon("sign")}<span>${show(sign.word)}</span>${icon("external", "faint")}
+          </a></li>`).join("")}
+      </ul>`;
+  }
+
+  function summarySection({ points, table, formulas, mistakes }) {
+    const html = [
+      points.length ? `<h3>${t("keyPoints")}</h3>${listOf(points, "ul", "points")}` : "",
+      table.length ? `
+        <h3>${t("tableTitle")}</h3>
+        <div class="table-scroll"><table>
+          <tbody>${table.map((row) => `<tr><th scope="row">${show(row.item)}</th><td>${show(row.detail)}</td></tr>`).join("")}</tbody>
+        </table></div>` : "",
+      formulas.length ? `<h3>${t("formulas")}</h3>${listOf(formulas, "ul", "formulas")}` : "",
+      mistakes.length ? `<h3>${t("mistakes")}</h3>${listOf(mistakes, "ul", "mistakes")}` : "",
+    ].join("");
+    return html ? `${html}<p class="no-print"><button type="button" class="button quiet small" data-print-summary>${icon("print")} ${t("printSummary")}</button></p>` : "";
+  }
+
+  // The inside of every part of the lesson. A part with nothing in it is left out of the page.
+  function lessonParts(content) {
+    const { practice } = content;
+    const hasPractice = [practice.choice, practice.blanks, practice.match, practice.short].some((list) => list.length) || practice.order;
+    return {
+      intro: `
+        ${has(content.intro) ? `<div class="big-text">${showBlocks(content.intro)}</div>` : ""}
+        ${content.before.length ? `<h3>${t("before")}</h3>${listOf(content.before, "ul")}` : ""}`,
+      goals: content.objectives.length ? `<p class="lead-line">${t("goalsLead")}</p>${listOf(content.objectives, "ol", "goals")}` : "",
+      explain: content.explanation.map((part) => `
+        <div class="explain">
+          ${has(part.heading) ? `<h3>${show(part.heading)}</h3>` : ""}
+          ${showBlocks(part.text)}
+          ${has(part.note) ? `<div class="note">${showBlocks(part.note)}</div>` : ""}
+        </div>`).join("") + wordsTable(content.words),
+      pictures: content.pictures.map(pictureBlock).join(""),
+      video: content.videos.map(videoBlock).join("") + (content.signs.length ? signLinks(content.signs) : ""),
+      examples: content.examples.length ? "<div data-examples></div>" : "",
+      practice: hasPractice ? '<div class="practice" data-practice></div>' : "",
+      summary: summarySection(content.summary),
     };
-
-    mainEl.innerHTML = `
-      <div class="lesson-hero">
-        <div class="container">
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="#/">${i18n.t("navHome")}</a> <span aria-hidden="true">›</span>
-            <a href="#/classes">${i18n.t("navClasses")}</a> <span aria-hidden="true">›</span>
-            <a href="#/subjects/${classId}">${i18n.bi(clsMeta.title, clsMeta.urduTitle)}</a> <span aria-hidden="true">›</span>
-            <a href="#/topics/${classId}/${subjectId}">${i18n.bi(subMeta.name, subMeta.urduName)}</a> <span aria-hidden="true">›</span>
-            <span>${escapeHtml(topicTitle)}</span>
-          </nav>
-
-          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px;">
-            <span class="badge badge-teal">${i18n.bi(clsMeta.title, clsMeta.urduTitle)} · ${i18n.bi(subMeta.name, subMeta.urduName)}</span>
-            <span class="badge badge-ochre">${escapeHtml(chapterTitle)}</span>
-          </div>
-
-          <h1 class="page-title">${escapeHtml(topicTitle)}</h1>
-          ${urduTitle ? `<div class="urdu-block" style="margin-bottom:12px;">${escapeHtml(urduTitle)}</div>` : ""}
-          ${lesson.intro ? `<p class="page-lead">${escapeHtml(lesson.intro)}</p>` : `<p class="page-lead" style="color:var(--ink-muted);">${i18n.bi("No introduction added yet.", "ابھی تعارف شامل نہیں کیا گیا۔")}</p>`}
-          ${lesson.urduIntro ? `<div class="urdu-block">${escapeHtml(lesson.urduIntro)}</div>` : ""}
-
-          <div class="lesson-journey-pills" aria-label="Lesson learning stages">
-            <span class="journey-pill">${i18n.t("understand")}</span>
-            <span class="journey-pill">${i18n.t("explore")}</span>
-            <span class="journey-pill">${i18n.t("practise")}</span>
-            <span class="journey-pill">${i18n.t("revise")}</span>
-            ${isOwner ? `<a href="#/owner?tab=lesson&topic=${encodeURIComponent(topicId)}" class="btn btn-sm btn-secondary no-print" style="margin-left:auto;">Owner: Edit Lesson</a>` : ""}
-          </div>
-        </div>
-      </div>
-
-      <div class="container lesson-layout">
-        <aside class="lesson-subnav no-print" aria-label="Lesson Sections">
-          <h2 class="lesson-subnav-title">${i18n.bi("Inside This Lesson", "اس سبق کے حصے")}</h2>
-          <ul class="lesson-subnav-list">
-            <li><a class="lesson-subnav-link" href="#sec-A"><span class="lesson-letter">A</span> ${i18n.bi("Introduction", "تعارف")}</a></li>
-            <li><a class="lesson-subnav-link" href="#sec-B"><span class="lesson-letter">B</span> ${i18n.bi("Objectives", "مقاصد")}</a></li>
-            <li><a class="lesson-subnav-link" href="#sec-C"><span class="lesson-letter">C</span> ${i18n.bi("Explanation", "وضاحت")}</a></li>
-            <li><a class="lesson-subnav-link" href="#sec-D"><span class="lesson-letter">D</span> ${i18n.bi("Visuals", "بصری خاکے")}</a></li>
-            <li><a class="lesson-subnav-link" href="#sec-E"><span class="lesson-letter">E</span> ${i18n.bi("Video & PSL", "ویڈیو اور PSL")}</a></li>
-            <li><a class="lesson-subnav-link" href="#sec-F"><span class="lesson-letter">F</span> ${i18n.bi("Audio", "آڈیو")}</a></li>
-            <li><a class="lesson-subnav-link" href="#sec-G"><span class="lesson-letter">G</span> ${i18n.bi("Examples", "مثالیں")}</a></li>
-            <li><a class="lesson-subnav-link" href="#sec-H"><span class="lesson-letter">H</span> ${i18n.bi("Practice", "مشق")}</a></li>
-            <li><a class="lesson-subnav-link" href="#sec-I"><span class="lesson-letter">I</span> ${i18n.bi("Summary", "خلاصہ")}</a></li>
-          </ul>
-        </aside>
-
-        <div class="lesson-sections">
-          <!-- A -->
-          <section id="sec-A" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">A</span>
-              <h2 class="sec-title">${i18n.t("secA")}</h2>
-            </div>
-            <p style="margin:0;">
-              <strong>${escapeHtml(topicTitle)}</strong> · ${clsMeta.title} ${subMeta.name} (${escapeHtml(chapterTitle)}).
-            </p>
-            ${lesson.intro ? `<p style="margin:10px 0 0;">${escapeHtml(lesson.intro)}</p>` : ""}
-            ${lesson.urduIntro ? `<div class="urdu-block">${escapeHtml(lesson.urduIntro)}</div>` : ""}
-          </section>
-
-          <!-- B -->
-          <section id="sec-B" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">B</span>
-              <h2 class="sec-title">${i18n.t("secB")}</h2>
-            </div>
-            ${lesson.objectives && lesson.objectives.length ? `
-              <ul class="objectives-list">
-                ${lesson.objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}
-              </ul>
-            ` : `<p style="margin:0; color:var(--ink-muted);">${i18n.bi("No learning objectives added yet.", "تدریسی مقاصد ابھی شامل نہیں کیے گئے۔")}</p>`}
-          </section>
-
-          <!-- C -->
-          <section id="sec-C" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">C</span>
-              <h2 class="sec-title">${i18n.t("secC")}</h2>
-            </div>
-            ${lesson.explanationSections && lesson.explanationSections.length ? lesson.explanationSections.map((sec) => `
-              <div style="margin-bottom:18px;">
-                ${sec.heading ? `<h3 style="margin:0 0 6px; font-size:1.08rem; color:var(--brand-primary-ink);">${escapeHtml(sec.heading)}</h3>` : ""}
-                <p style="margin:0;">${escapeHtml(sec.text)}</p>
-                ${sec.urduText ? `<div class="urdu-block">${escapeHtml(sec.urduText)}</div>` : ""}
-              </div>
-            `).join("") : `<p style="margin:0; color:var(--ink-muted);">${i18n.bi("No written explanation sections added yet.", "تحریری وضاحت ابھی شامل نہیں کی گئی۔")}</p>`}
-
-            ${lesson.vocabulary && lesson.vocabulary.length ? `
-              <h3 style="margin:22px 0 8px; font-size:1.05rem;">${i18n.bi("Key Vocabulary", "اہم الفاظ")}</h3>
-              <div class="vocab-grid">
-                ${lesson.vocabulary.map((v) => `
-                  <div class="vocab-item">
-                    <div class="vocab-term">${escapeHtml(v.term)} ${v.urdu ? `<span class="urdu-inline">${escapeHtml(v.urdu)}</span>` : ""}</div>
-                    <div style="font-size:0.92rem; color:var(--ink-secondary);">${escapeHtml(v.definition)}</div>
-                  </div>
-                `).join("")}
-              </div>
-            ` : ""}
-          </section>
-
-          <!-- D -->
-          <section id="sec-D" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">D</span>
-              <h2 class="sec-title">${i18n.t("secD")}</h2>
-            </div>
-            <div id="uploaded-visuals-slot"></div>
-          </section>
-
-          <!-- E -->
-          <section id="sec-E" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">E</span>
-              <h2 class="sec-title">${i18n.t("secE")}</h2>
-            </div>
-            <div id="psl-player-slot"></div>
-          </section>
-
-          <!-- F -->
-          <section id="sec-F" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">F</span>
-              <h2 class="sec-title">${i18n.t("secF")}</h2>
-            </div>
-            <div id="audio-player-slot"></div>
-          </section>
-
-          <!-- G -->
-          <section id="sec-G" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">G</span>
-              <h2 class="sec-title">${i18n.t("secG")}</h2>
-            </div>
-            <div id="worked-examples-slot"></div>
-          </section>
-
-          <!-- H -->
-          <section id="sec-H" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">H</span>
-              <h2 class="sec-title">${i18n.t("secH")}</h2>
-            </div>
-            <div id="practice-suite-slot"></div>
-          </section>
-
-          <!-- I -->
-          <section id="sec-I" class="lesson-section-card">
-            <div class="lesson-sec-header">
-              <span class="sec-tag">I</span>
-              <h2 class="sec-title">${i18n.t("secI")}</h2>
-            </div>
-            ${(lesson.summary && ((lesson.summary.rules && lesson.summary.rules.length) || (lesson.summary.examTips && lesson.summary.examTips.length))) ? `
-              ${lesson.summary.rules && lesson.summary.rules.length ? `
-                <table class="summary-table">
-                  <thead>
-                    <tr><th>${i18n.bi("Rule / Key Point", "اہم نکتہ")}</th><th>${i18n.bi("Detail / Formula", "تفصیل / فارمولا")}</th></tr>
-                  </thead>
-                  <tbody>
-                    ${lesson.summary.rules.map((r) => `
-                      <tr>
-                        <td><strong>${escapeHtml(r.item)}</strong></td>
-                        <td>${escapeHtml(r.detail)}</td>
-                      </tr>
-                    `).join("")}
-                  </tbody>
-                </table>
-              ` : ""}
-              ${lesson.summary.examTips && lesson.summary.examTips.length ? `
-                <div style="margin-top:16px; background:var(--bg-surface-tinted); padding:14px; border-radius:8px; border-left:4px solid var(--brand-primary);">
-                  <h3 style="margin:0 0 8px; font-size:1rem;">${i18n.bi("Key Revision Points", "دہرائی کے اہم نکات")}</h3>
-                  <ul style="margin:0; padding-left:20px;">
-                    ${lesson.summary.examTips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
-                  </ul>
-                </div>
-              ` : ""}
-              <div style="margin-top:16px;" class="no-print">
-                <button type="button" class="btn btn-sm btn-secondary" id="print-summary-btn">${i18n.bi("Print Lesson Summary", "خلاصہ پرنٹ کریں")}</button>
-              </div>
-            ` : `<p style="margin:0; color:var(--ink-muted);">${i18n.bi("No lesson summary added yet.", "سبق کا خلاصہ ابھی شامل نہیں کیا گیا۔")}</p>`}
-          </section>
-        </div>
-      </div>
-    `;
-
-    window.IDC_DIAGRAMS.renderUploadedVisuals(mainEl.querySelector("#uploaded-visuals-slot"), lesson.visuals || [], topicId);
-    window.IDC_PLAYERS.renderUploadedPSLPlayer(mainEl.querySelector("#psl-player-slot"), lesson.pslVideo || {}, topicId);
-    window.IDC_PLAYERS.renderUploadedAudioPlayer(mainEl.querySelector("#audio-player-slot"), lesson.audio || {}, topicId);
-    window.IDC_ACTIVITIES.initWorkedExamples(mainEl.querySelector("#worked-examples-slot"), lesson.workedExamples || [], topicId);
-    window.IDC_ACTIVITIES.initPracticeSuite(mainEl.querySelector("#practice-suite-slot"), lesson.activities || {}, topicId);
-
-    const printBtn = mainEl.querySelector("#print-summary-btn");
-    if (printBtn) printBtn.addEventListener("click", () => window.print());
-
-    mainEl.querySelectorAll(".lesson-subnav-link").forEach((link) => {
-      link.addEventListener("click", (e) => {
-        e.preventDefault();
-        const targetEl = document.getElementById(link.getAttribute("href").slice(1));
-        if (targetEl) {
-          targetEl.scrollIntoView({ behavior: "smooth" });
-          mainEl.querySelectorAll(".lesson-subnav-link").forEach((l) => l.classList.remove("is-active"));
-          link.classList.add("is-active");
-        }
-      });
-    });
   }
 
-  /* ------------------------------------------------------------------------
-     PAGE 6: TEACHER & INTERPRETER CORNER
-     ------------------------------------------------------------------------ */
-  function renderTeacherCorner(mainEl) {
-    const store = window.IDC_STORE;
-    const i18n = window.IDC_I18N;
-    const isOwner = store.isOwnerUnlocked();
-    const data = store.loadData();
-    const resources = data.teacherResources || [];
-    let filterClass = "all";
-    let filterSubject = "all";
-    let filterCategory = "all";
-
-    async function downloadAttachedFile(res) {
-      if (res.mediaId) {
-        const rec = await store.getMediaRecord(res.mediaId);
-        if (rec && rec.blob) {
-          const url = URL.createObjectURL(rec.blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = rec.name || res.fileName || "resource";
-          a.click();
-          URL.revokeObjectURL(url);
-          return;
-        }
-      }
-      const text = `${res.title}\nClass ${res.classId} | ${res.subjectId}\n${res.chapter} > ${res.topic}\n\n${res.description || ""}`;
-      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${res.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.txt`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function renderList() {
-      const listEl = mainEl.querySelector("#teacher-resources-grid");
-      if (resources.length === 0) {
-        listEl.innerHTML = `
-          <div class="empty-state-card" style="grid-column: 1 / -1;">
-            <h2 class="empty-state-title">${i18n.t("noResources")}</h2>
-            <p class="empty-state-desc">
-              ${i18n.bi("Lesson plans, PSL interpreter notes, printable worksheets, and classroom visuals will appear here once published by the website owner.", "ویب سائٹ کے مالک کی جانب سے شائع کرنے کے بعد اسباق کے منصوبے، مترجم نوٹس اور ورک شیٹس یہاں نظر آئیں گی۔")}
-            </p>
-          </div>
-        `;
-        return;
-      }
-
-      const filtered = resources.filter((r) => {
-        if (filterClass !== "all" && r.classId !== filterClass) return false;
-        if (filterSubject !== "all" && r.subjectId !== filterSubject) return false;
-        if (filterCategory !== "all" && r.category !== filterCategory) return false;
-        return true;
-      });
-
-      if (!filtered.length) {
-        listEl.innerHTML = `<div class="card" style="grid-column: 1 / -1;"><p style="margin:0;">No resources match these filters.</p></div>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered.map((res) => {
-        const subMeta = store.STRUCTURAL_SUBJECTS.find((s) => s.id === res.subjectId);
-        const subLabel = subMeta ? subMeta.name : res.subjectId;
-        return `
-          <article class="resource-card">
-            <div>
-              <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                <span class="badge badge-teal">Class ${res.classId} · ${subLabel}</span>
-                <span class="badge badge-ochre">${escapeHtml(res.category)}</span>
-                <span class="badge badge-muted">${escapeHtml(res.audience)}</span>
-              </div>
-              <div style="font-size:0.84rem; color:var(--ink-muted); font-weight:700; margin-bottom:4px;">
-                ${escapeHtml(res.chapter || "General")}${res.topic ? ` › ${escapeHtml(res.topic)}` : ""}
-              </div>
-              <h2 style="margin:0 0 8px; font-size:1.22rem;">${escapeHtml(res.title)}</h2>
-              ${res.description ? `<p style="margin:0; color:var(--ink-secondary); white-space:pre-wrap;">${escapeHtml(res.description)}</p>` : ""}
-              ${res.fileName ? `<p style="margin:10px 0 0; font-size:0.86rem; font-weight:700; color:var(--brand-primary-ink);">Attached file: ${escapeHtml(res.fileName)}</p>` : ""}
-            </div>
-
-            <div style="display:flex; flex-wrap:wrap; gap:10px; padding-top:12px; border-top:1px solid var(--border-subtle);" class="no-print">
-              <button type="button" class="btn btn-sm btn-primary" data-dl-res="${res.id}">${res.mediaId ? "Download File" : "Download Notes (.txt)"}</button>
-              <button type="button" class="btn btn-sm btn-secondary" data-print-res="1">Print</button>
-            </div>
-          </article>
-        `;
-      }).join("");
-
-      listEl.querySelectorAll("[data-dl-res]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const item = resources.find((r) => r.id === btn.getAttribute("data-dl-res"));
-          if (item) downloadAttachedFile(item);
-        });
-      });
-
-      listEl.querySelectorAll("[data-print-res]").forEach((btn) => {
-        btn.addEventListener("click", () => window.print());
-      });
-    }
-
-    mainEl.innerHTML = `
-      <section class="page-section">
-        <div class="container">
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="#/">${i18n.t("navHome")}</a> <span aria-hidden="true">›</span> <span>${i18n.t("teacherTitle")}</span>
-          </nav>
-
-          <div class="section-header" style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
-            <div>
-              <span class="eyebrow">${i18n.bi("Educator & PSL Interpreter Library", "اساتذہ اور PSL مترجمین کی لائبریری")}</span>
-              <h1 class="page-title">${i18n.t("teacherTitle")}</h1>
-              <p class="page-lead">
-                ${i18n.bi("Lesson plans, interpreter support notes, printable worksheets, and visual materials organised by class, subject, chapter, and topic.", "جماعت، مضمون اور موضوع کے مطابق ترتیب شدہ سبق کے منصوبے، مترجم نوٹس اور ورک شیٹس۔")}
-              </p>
-            </div>
-            ${isOwner ? `<a href="#/owner?tab=resources" class="btn btn-primary">Owner: Add Resource</a>` : ""}
-          </div>
-
-          <div class="filter-bar no-print" role="region" aria-label="Filter Teaching Resources">
-            <div class="field-group">
-              <label class="field-label" for="tc-class">${i18n.bi("Class", "جماعت")}</label>
-              <select id="tc-class" class="field-select">
-                <option value="all">All Classes (9–12)</option>
-                <option value="9">Class 9</option>
-                <option value="10">Class 10</option>
-                <option value="11">Class 11</option>
-                <option value="12">Class 12</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label class="field-label" for="tc-subject">${i18n.bi("Subject", "مضمون")}</label>
-              <select id="tc-subject" class="field-select">
-                <option value="all">All Subjects</option>
-                <option value="mathematics">Mathematics</option>
-                <option value="english">English</option>
-                <option value="islamiyat">Islamiyat</option>
-                <option value="social-studies">Social Studies / Pak Studies</option>
-              </select>
-            </div>
-            <div class="field-group">
-              <label class="field-label" for="tc-cat">${i18n.bi("Resource Type", "مواد کی قسم")}</label>
-              <select id="tc-cat" class="field-select">
-                <option value="all">All Materials</option>
-                <option value="Lesson Plan">Lesson Plans</option>
-                <option value="Interpreter Notes">PSL Interpreter Notes</option>
-                <option value="Printable Worksheet">Printable Worksheets</option>
-                <option value="Teaching Methods & Activities">Teaching Methods &amp; Activities</option>
-                <option value="Visual Material">Visual Material / Diagram</option>
-              </select>
-            </div>
-            <div class="field-group" style="justify-content:flex-end;">
-              <button type="button" class="btn btn-secondary" id="tc-reset-btn" style="margin-top:auto;">${i18n.bi("Reset Filters", "فلٹر صاف کریں")}</button>
-            </div>
-          </div>
-
-          <div id="teacher-resources-grid" class="grid-2"></div>
-        </div>
-      </section>
-    `;
-
-    mainEl.querySelector("#tc-class").addEventListener("change", (e) => { filterClass = e.target.value; renderList(); });
-    mainEl.querySelector("#tc-subject").addEventListener("change", (e) => { filterSubject = e.target.value; renderList(); });
-    mainEl.querySelector("#tc-cat").addEventListener("change", (e) => { filterCategory = e.target.value; renderList(); });
-    mainEl.querySelector("#tc-reset-btn").addEventListener("click", () => {
-      filterClass = "all"; filterSubject = "all"; filterCategory = "all";
-      mainEl.querySelector("#tc-class").value = "all";
-      mainEl.querySelector("#tc-subject").value = "all";
-      mainEl.querySelector("#tc-cat").value = "all";
-      renderList();
-    });
-
-    renderList();
+  // The four ways to learn, each pointing at the part of this lesson that offers it.
+  function waysIn(content, parts) {
+    const signed = content.signs.length || content.videos.some((video) => video.isPsl);
+    const shown = content.videos.some((video) => !video.isPsl);
+    return [
+      { id: "sign", label: "waySign", section: signed ? "video" : "" },
+      { id: "see", label: "waySee", section: parts.pictures.trim() || !shown ? "pictures" : "video" },
+      { id: "read", label: "wayRead", section: parts.explain.trim() ? "explain" : "intro" },
+      { id: "practise", label: "wayPractise", section: parts.practice ? "practice" : "examples" },
+    ].filter((way) => (parts[way.section] || "").trim());
   }
 
-  return {
-    renderHome,
-    renderClasses,
-    renderSubjects,
-    renderTopics,
-    renderLesson,
-    renderTeacherCorner
-  };
+  function lesson(root, topicId) {
+    const place = store.place(topicId);
+    if (!place) return notFound(root);
+    const { topic, chapter, book, subject, klass } = place;
+    const bookLink = subjectLink(klass.id, subject.id, book.id);
+    const trail = crumbs([
+      [one(wordPair("home")), "#/"],
+      [one(klass.title), `#/class/${klass.id}`],
+      [one(subject.title), bookLink],
+      [one(topic.title)],
+    ]);
+
+    // The owner can look at a hidden lesson in the preview. Everyone else sees that it is not ready.
+    if (!store.isReady(topicId) && !(store.isPreview() && store.lesson(topicId))) {
+      root.innerHTML = `
+        <div class="wrap page">
+          ${trail}
+          <h1 tabindex="-1">${show(topic.title)}</h1>
+          <p class="page-lead"><strong>${t("lessonPendingTitle")}</strong></p>
+          <p>${t("lessonPendingText")}</p>
+          <p><a class="button" href="${bookLink}">${t("backToChapters")}</a></p>
+        </div>`;
+      return sayValue(topic.title);
+    }
+
+    const content = store.lesson(topicId);
+    const parts = lessonParts(content);
+    const ways = waysIn(content, parts);
+    const stages = STAGES
+      .map((stage) => ({ ...stage, sections: stage.sections.filter(([id]) => parts[id].trim()) }))
+      .filter((stage) => stage.sections.length);
+    const where = [
+      `${one(klass.title)}`,
+      one(has(book.title) ? book.title : subject.title),
+      chapterLabel(book, chapter),
+      has(content.pages) ? one(content.pages) : "",
+    ].filter(Boolean).join(comma());
+
+    let number = 0;
+    root.innerHTML = `
+      <article class="lesson" data-subject="${subject.id}">
+        <header class="subject-head lesson-head">
+          <div class="wrap">
+            ${trail}
+            <h1 tabindex="-1">${show(topic.title)}</h1>
+            <p class="lesson-where">${where}</p>
+            ${ways.length > 1 ? `
+              <nav class="ways" aria-label="${say("waysTitle")}">
+                <p class="ways-title">${t("waysTitle")}</p>
+                <ul style="--ways:${ways.length}">${ways.map((way) => `<li><a href="${lessonLink(topicId, way.section)}" data-section-link="${way.section}">${icon(way.id)}<span>${t(way.label)}</span></a></li>`).join("")}</ul>
+              </nav>` : ""}
+          </div>
+        </header>
+        <div class="lesson-area"><div class="wrap lesson-grid">
+          <nav class="lesson-nav" aria-label="${say("inThisLesson")}">
+            <h2>${t("inThisLesson")}</h2>
+            ${stages.map((stage) => `
+              <p class="stage-name">${t(stage.label)}</p>
+              <ol>${stage.sections.map(([id, label]) => `<li><a href="${lessonLink(topicId, id)}" data-section-link="${id}">${t(label)}</a></li>`).join("")}</ol>`).join("")}
+          </nav>
+          <div class="lesson-body">
+            ${stages.map((stage) => stage.sections.map(([id, label], sectionIndex) => {
+              number += 1;
+              return `
+                <section class="part" id="part-${id}" aria-labelledby="title-${id}">
+                  ${sectionIndex === 0 ? `<p class="part-stage">${t(stage.label)}</p>` : ""}
+                  <h2 id="title-${id}" tabindex="-1"><span class="part-number" aria-hidden="true">${number}</span> <span>${t(label)}</span></h2>
+                  ${parts[id]}
+                </section>`;
+            }).join("")).join("")}
+            ${store.resources().some((resource) => resource.topicId === topicId) ? `
+              <p class="lesson-end no-print"><a href="#/teachers?topic=${encodeURIComponent(topicId)}">${icon("method")} ${t("toTeacherResources")}</a></p>` : ""}
+          </div>
+        </div></div>
+      </article>`;
+
+    startLesson(root, content, topicId);
+    return sayValue(topic.title);
+  }
+
+  function startLesson(root, content, topicId) {
+    root.querySelectorAll("[data-picture]").forEach(async (image) => {
+      image.src = await store.mediaUrl(content.pictures[Number(image.dataset.picture)].src);
+    });
+    root.querySelectorAll("[data-video]").forEach((slot) => startVideo(slot, content.videos[Number(slot.dataset.video)]));
+    const start = (selector, action) => {
+      const place = root.querySelector(selector);
+      if (place) action(place);
+    };
+    start("[data-examples]", (place) => IDC.practice.examples(place, content.examples));
+    start("[data-practice]", (place) => IDC.practice.start(place, content.practice, topicId));
+    start("[data-print-summary]", (button) => button.addEventListener("click", () => {
+      document.body.classList.add("print-summary");
+      window.print();
+      document.body.classList.remove("print-summary");
+    }));
+
+    // Marks the part of the lesson being read in the side list.
+    const links = [...root.querySelectorAll(".lesson-nav [data-section-link]")];
+    const seen = new Set();
+    const watcher = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) seen.add(entry.target.id);
+        else seen.delete(entry.target.id);
+      });
+      const current = [...root.querySelectorAll(".part")].find((part) => seen.has(part.id));
+      links.forEach((link) => {
+        if (current && current.id === `part-${link.dataset.sectionLink}`) link.setAttribute("aria-current", "true");
+        else link.removeAttribute("aria-current");
+      });
+    }, { rootMargin: "-20% 0px -65% 0px" });
+    root.querySelectorAll(".part").forEach((part) => watcher.observe(part));
+  }
+
+  // isOpening: the lesson page has only just been drawn and opens at this part.
+  function goToSection(section, isOpening) {
+    const part = document.getElementById(`part-${section}`);
+    if (!part) return false;
+    const still = isOpening || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    part.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+    part.querySelector("h2").focus({ preventScroll: true });
+    if (isOpening) holdPlace(part);
+    return true;
+  }
+
+  // Fonts and pictures above the part are still arriving. Keep the part in view until they have,
+  // or until the reader starts to scroll or type.
+  function holdPlace(part) {
+    const signals = ["wheel", "touchstart", "pointerdown", "keydown"];
+    const watcher = new ResizeObserver(() => part.scrollIntoView({ block: "start" }));
+    const stop = () => {
+      watcher.disconnect();
+      signals.forEach((name) => window.removeEventListener(name, stop));
+    };
+    watcher.observe(part.parentElement);
+    signals.forEach((name) => window.addEventListener(name, stop, { passive: true }));
+    window.setTimeout(stop, 4000);
+  }
+
+  /* --- Teacher & Interpreter Corner --------------------------------------- */
+
+  function resourceRows(resources) {
+    return `
+      <ul class="resource-rows">
+        ${resources.map((resource) => `
+          <li>
+            <a class="resource-row" href="#/teachers/${encodeURIComponent(resource.id)}">
+              <div class="resource-icon">${icon(KIND_ICONS[resource.kind] || "file")}</div>
+              <div class="resource-words">
+                <h3 class="resource-title">${show(resource.title)}</h3>
+                <p class="resource-about">${has(resource.summary) ? show(resource.summary) : t(`kind_${resource.kind}`)}</p>
+              </div>
+              ${icon("arrow", "flip faint")}
+            </a>
+          </li>`).join("")}
+      </ul>`;
+  }
+
+  const NO_FILTERS = { classId: "", subjectId: "", chapterId: "", topicId: "", kind: "" };
+  const filters = { ...NO_FILTERS };
+
+  function teachers(root, { topic, kind }) {
+    if (topic && store.place(topic)) {
+      const place = store.place(topic);
+      Object.assign(filters, { classId: place.klass.id, subjectId: place.subject.id, chapterId: place.chapter.id, topicId: topic, kind: "" });
+    } else if (store.RESOURCE_KINDS.includes(kind)) {
+      Object.assign(filters, NO_FILTERS, { kind });
+    }
+
+    root.innerHTML = `
+      <div class="wrap page">
+        ${crumbs([[one(wordPair("home")), "#/"], [one(wordPair("teachers"))]])}
+        <h1 tabindex="-1">${t("teachers")}</h1>
+        <p class="page-lead">${t("teachersIntro")}</p>
+        <section class="finder" aria-labelledby="finder-title">
+          <h2 id="finder-title">${t("findMaterials")}</h2>
+          <form class="filters" data-filters></form>
+        </section>
+        <p class="found" role="status" data-found></p>
+        <div data-list></div>
+      </div>`;
+
+    const form = root.querySelector("[data-filters]");
+    const list = root.querySelector("[data-list]");
+    const found = root.querySelector("[data-found]");
+
+    const chosenChapters = () => (filters.classId && filters.subjectId
+      ? store.booksFor(filters.classId, filters.subjectId).flatMap((book) => book.chapters.map((chapter) => ({ book, chapter })))
+      : []);
+
+    function drawFilters() {
+      const chapters = chosenChapters();
+      const chapter = chapters.find((item) => item.chapter.id === filters.chapterId);
+      const manyBooks = new Set(chapters.map((item) => item.book)).size > 1;
+      const chapterName = ({ book, chapter: item }) => `${[chapterLabel(book, item), sayValue(item.title)].filter(Boolean).join(": ")}${manyBooks && has(book.title) ? ` (${sayValue(book.title)})` : ""}`;
+      const select = (name, labelKey, options, isOff) => `
+        <div class="field">
+          <label for="filter-${name}">${t(labelKey)}</label>
+          <select class="input" id="filter-${name}" data-filter="${name}" ${isOff ? "disabled" : ""}>
+            <option value="">${escape(say("all"))}</option>
+            ${options.map(([value, label]) => `<option value="${escape(value)}" ${filters[name] === value ? "selected" : ""}>${escape(label)}</option>`).join("")}
+          </select>
+        </div>`;
+      form.innerHTML = [
+        select("classId", "filterClass", store.CLASSES.map((item) => [item.id, sayValue(item.title)])),
+        select("subjectId", "filterSubject", (filters.classId ? store.subjectsFor(filters.classId) : store.SUBJECTS).map((item) => [item.id, sayValue(item.title)])),
+        select("chapterId", "filterChapter", chapters.map((item) => [item.chapter.id, chapterName(item)]), !chapters.length),
+        select("topicId", "filterTopic", chapter ? (chapter.chapter.topics || []).map((item) => [item.id, sayValue(item.title)]) : [], !chapter),
+        select("kind", "filterKind", store.RESOURCE_KINDS.map((item) => [item, say(`kind_${item}`)])),
+        `<button type="button" class="button quiet" data-clear ${Object.values(filters).some(Boolean) ? "" : "disabled"}>${t("clearFilters")}</button>`,
+      ].join("");
+    }
+
+    function drawList() {
+      const all = store.resources();
+      if (!all.length) {
+        found.innerHTML = "";
+        list.innerHTML = emptyState("method", "noResourcesTitle", "noResources");
+        return;
+      }
+      const chosen = all.filter((resource) => Object.keys(NO_FILTERS).every((name) => !filters[name] || resource[name] === filters[name]));
+      found.innerHTML = chosen.length ? t(chosen.length === 1 ? "foundOne" : "foundMany", { n: chosen.length }) : t("noResourcesMatch");
+
+      const groups = new Map();
+      chosen.forEach((resource) => {
+        const key = [resource.classId, resource.subjectId, resource.chapterId, resource.topicId].join("/");
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(resource);
+      });
+      list.innerHTML = [...groups.values()].map(resourceGroup).join("");
+    }
+
+    form.addEventListener("submit", (event) => event.preventDefault());
+    form.addEventListener("change", (event) => {
+      const name = event.target.dataset.filter;
+      if (!name) return;
+      filters[name] = event.target.value;
+      if (name === "classId") {
+        const stillThere = !filters.classId || store.subjectsFor(filters.classId).some((item) => item.id === filters.subjectId);
+        Object.assign(filters, { subjectId: stillThere ? filters.subjectId : "", chapterId: "", topicId: "" });
+      }
+      if (name === "subjectId") Object.assign(filters, { chapterId: "", topicId: "" });
+      if (name === "chapterId") filters.topicId = "";
+      drawFilters();
+      drawList();
+      form.querySelector(`[data-filter="${name}"]`).focus();
+    });
+    form.addEventListener("click", (event) => {
+      if (!event.target.closest("[data-clear]")) return;
+      Object.assign(filters, NO_FILTERS);
+      drawFilters();
+      drawList();
+      form.querySelector("select").focus();
+    });
+
+    drawFilters();
+    drawList();
+    return say("teachers");
+  }
+
+  function resourceGroup(group) {
+    const [first] = group;
+    const place = store.place(first.topicId);
+    const klass = store.findClass(first.classId);
+    const subject = store.findSubject(first.subjectId);
+    const chapter = place ? place.chapter : store.booksFor(first.classId, first.subjectId).flatMap((book) => book.chapters).find((item) => item.id === first.chapterId);
+    const title = [place && place.topic.title, chapter && chapter.title, subject && subject.title].find(Boolean);
+    const trail = [klass && one(klass.title), title !== (subject || {}).title && subject && one(subject.title), place && one(chapter.title)].filter(Boolean).join(comma());
+    return `
+      <section class="resource-group" ${subject ? `data-subject="${subject.id}"` : ""}>
+        <header>
+          <div><h2>${show(title)}</h2><p>${trail}</p></div>
+          ${place && store.isReady(place.topic.id) ? `<a href="${lessonLink(place.topic.id)}">${t("openLessonPage")}</a>` : ""}
+        </header>
+        ${resourceRows(group)}
+      </section>`;
+  }
+
+  function resourcePage(root, resourceId) {
+    const resource = store.resource(resourceId);
+    if (!resource) return notFound(root);
+    const place = store.place(resource.topicId);
+    const klass = store.findClass(resource.classId);
+    const subject = store.findSubject(resource.subjectId);
+    const trail = [klass && one(klass.title), subject && one(subject.title), place && one(place.topic.title)].filter(Boolean).join(comma());
+    const hasFile = Boolean(resource.file && resource.file.src);
+
+    root.innerHTML = `
+      <article class="wrap page resource" ${subject ? `data-subject="${subject.id}"` : ""}>
+        ${crumbs([[one(wordPair("home")), "#/"], [one(wordPair("teachers")), "#/teachers"], [one(resource.title)]])}
+        <p class="print-brand">${say("siteName")}</p>
+        <p class="resource-kind">${t(`kind_${resource.kind}`)}</p>
+        <h1 tabindex="-1">${show(resource.title)}</h1>
+        <p class="lesson-where">${trail}</p>
+        ${has(resource.summary) ? `<p class="page-lead no-print">${show(resource.summary)}</p>` : ""}
+        <div class="row no-print">
+          ${hasFile ? `<a class="button" data-download href="#">${icon("download")} ${t("download")} <span class="file-note" dir="ltr">${escape(fileNote(resource.file))}</span></a>` : ""}
+          ${has(resource.body) ? `<button type="button" class="button ${hasFile ? "quiet" : ""}" data-print>${icon("print")} ${t("print")}</button>` : ""}
+          ${place && store.isReady(place.topic.id) ? `<a class="button quiet" href="${lessonLink(place.topic.id)}">${t("openLessonPage")}</a>` : ""}
+        </div>
+        ${has(resource.body) ? `<div class="resource-body">${showBlocks(resource.body, 2)}</div>` : ""}
+        <p class="no-print resource-back"><a href="#/teachers">${t("allResources")}</a></p>
+      </article>`;
+
+    const print = root.querySelector("[data-print]");
+    if (print) print.addEventListener("click", () => window.print());
+    const download = root.querySelector("[data-download]");
+    if (download) {
+      store.mediaUrl(resource.file.src).then((address) => {
+        download.href = address;
+        download.setAttribute("download", resource.file.name || "");
+      });
+    }
+    return sayValue(resource.title);
+  }
+
+  function fileNote(file) {
+    const kind = (String(file.name || "").match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toUpperCase();
+    const size = file.size ? (file.size > 1048576 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`) : "";
+    return [kind, size].filter(Boolean).join(", ");
+  }
+
+  /* --- Not found ---------------------------------------------------------- */
+
+  function notFound(root) {
+    root.innerHTML = `
+      <div class="wrap page">
+        <h1 tabindex="-1">${t("notFoundTitle")}</h1>
+        <p class="page-lead">${t("notFoundText")}</p>
+        <p><a class="button" href="#/">${t("goHome")}</a></p>
+      </div>`;
+    return say("notFoundTitle");
+  }
+
+  return { home, classes, subjects, topics, lesson, goToSection, teachers, resourcePage, notFound };
 })();
