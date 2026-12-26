@@ -51,9 +51,11 @@ IDC.practice = (function () {
       const hide = article.querySelector("[data-hide]");
       let shown = 0;
 
-      const update = () => {
+      // Steps that open together appear one after another.
+      const update = (from = shown - 1) => {
         steps.forEach((step, index) => {
           step.hidden = index >= shown;
+          step.style.setProperty("--place", String(Math.max(0, index - from)));
         });
         const done = shown === steps.length;
         next.hidden = done;
@@ -69,7 +71,7 @@ IDC.practice = (function () {
       all.addEventListener("click", () => {
         const first = shown;
         shown = steps.length;
-        update();
+        update(first);
         steps[first].focus({ preventScroll: true });
       });
       hide.addEventListener("click", () => {
@@ -325,8 +327,10 @@ IDC.practice = (function () {
       const button = event.target.closest("[data-shift]");
       if (!button) return;
       const item = button.closest("li");
-      if (button.dataset.shift === "-1") list.insertBefore(item, item.previousElementSibling);
-      else list.insertBefore(item.nextElementSibling, item);
+      IDC.motion.reorder(list, () => {
+        if (button.dataset.shift === "-1") list.insertBefore(item, item.previousElementSibling);
+        else list.insertBefore(item.nextElementSibling, item);
+      });
       saved.checked = false;
       saved.right = false;
       [...list.children].forEach((other) => other.classList.remove("is-right", "is-wrong"));

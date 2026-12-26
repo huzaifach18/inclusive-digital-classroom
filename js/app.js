@@ -13,7 +13,8 @@
   const main = document.getElementById("main");
   const positions = {};
   let shown = { address: null, lesson: null };
-  let followedLink = false;
+  let followedLink = null;
+  let arrivalTimer = 0;
 
   function parse() {
     const [path, query] = window.location.hash.replace(/^#\/?/, "").split("?");
@@ -49,6 +50,42 @@
     });
   }
 
+  // How deep a page lies: opening a class, a subject and a lesson goes forward, leaving them goes back.
+  function depth([page, second, third]) {
+    if (page === "lesson") return 4;
+    if (page === "class") return third ? 3 : 2;
+    if (page === "teachers") return second ? 2 : 1;
+    return page === "classes" ? 1 : 0;
+  }
+
+  // Tells the styles how the page was reached, just long enough for its opening movement.
+  function noteArrival(way) {
+    window.clearTimeout(arrivalTimer);
+    main.dataset.arrival = way;
+    arrivalTimer = window.setTimeout(() => main.removeAttribute("data-arrival"), 2600);
+  }
+
+  function changePage() {
+    const { parts } = parse();
+    if (parts[0] === "lesson" && parts[1] === shown.lesson) {
+      show({ keepPlace: false });
+      return;
+    }
+    const level = depth(parts);
+    const way = level > shown.depth ? "forward" : level < shown.depth ? "back" : "fade";
+    IDC.motion.changePage({
+      way,
+      main,
+      from: (shown.address || "").replace(/^(#\/lesson\/[^/]+)\/.*$/, "$1"),
+      to: window.location.hash,
+      chosen: followedLink,
+      update: () => {
+        noteArrival(way);
+        show({ keepPlace: false });
+      },
+    });
+  }
+
   function show({ keepPlace }) {
     const route = parse();
     const [page, first, section] = route.parts;
@@ -67,14 +104,14 @@
     const title = draw(route);
     document.title = page ? `${title} | ${say("siteName")}` : `${say("siteName")}: ${say("motto")}`;
     markMenu(page);
-    shown = { address, lesson: page === "lesson" ? first : null };
+    shown = { address, lesson: page === "lesson" ? first : null, depth: depth(route.parts) };
     if (keepPlace) return;
 
     if (page === "lesson" && section && IDC.views.goToSection(section, true)) return;
     window.scrollTo({ top: followedLink ? 0 : positions[address] || 0 });
     const heading = main.querySelector("h1");
     if (heading && !isFirst) heading.focus({ preventScroll: true });
-    followedLink = false;
+    followedLink = null;
   }
 
   function setUpMenu() {
@@ -97,9 +134,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
-    document.querySelectorAll("[data-icon]").forEach((element) => {
-      element.outerHTML = IDC.icon(element.dataset.icon);
-    });
     fillPage(document);
     setUpMenu();
 
@@ -109,7 +143,8 @@
       main.scrollIntoView();
     });
     document.addEventListener("click", (event) => {
-      if (event.target.closest('a[href^="#/"]')) followedLink = true;
+      const link = event.target.closest('a[href^="#/"]');
+      if (link && link.getAttribute("href") !== window.location.hash) followedLink = link;
     });
     // Choosing the link of the part already in the address does not change the address, so scroll here.
     document.addEventListener("click", (event) => {
@@ -139,11 +174,13 @@
         if (shown.address === window.location.hash) positions[window.location.hash] = window.scrollY;
       }, 120);
     }, { passive: true });
-    window.addEventListener("hashchange", () => show({ keepPlace: false }));
+    window.addEventListener("hashchange", changePage);
     window.addEventListener("idc:language", () => {
+      main.removeAttribute("data-arrival");
       fillPage(document);
       show({ keepPlace: true });
     });
+    noteArrival("first");
     show({ keepPlace: false });
   });
 })();

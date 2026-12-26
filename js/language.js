@@ -41,9 +41,13 @@ IDC.language = (function () {
     } catch (error) {
       // Private browsing can block storage. The choice still works until the page closes.
     }
-    apply();
-    markButtons();
-    window.dispatchEvent(new CustomEvent("idc:language"));
+    IDC.motion.change("fade", () => {
+      const returnToPlace = IDC.views.notePlace();
+      apply();
+      markButtons();
+      window.dispatchEvent(new CustomEvent("idc:language"));
+      returnToPlace();
+    });
   }
 
   document.addEventListener("DOMContentLoaded", () => {

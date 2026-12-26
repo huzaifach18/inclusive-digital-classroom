@@ -61,10 +61,10 @@ IDC.views = (function () {
   function classTiles(level) {
     return `
       <ul class="class-tiles">
-        ${store.CLASSES.map((klass) => `
-          <li>
+        ${store.CLASSES.map((klass, index) => `
+          <li style="--place:${index}">
             <a class="class-tile" href="#/class/${klass.id}">
-              <div class="class-number" aria-hidden="true">${klass.id}</div>
+              <div class="class-number" aria-hidden="true"><span>${klass.id}</span></div>
               <div class="class-words">
                 <${level} class="class-title">${show(klass.title)}</${level}>
                 <p class="class-stage">${show(klass.stage)}</p>
@@ -94,7 +94,7 @@ IDC.views = (function () {
     practise: `
       <svg viewBox="0 0 100 100">${[[4, 4], [54, 4], [4, 54], [54, 54]].map(([x, y], index) => `
         <rect class="p-line" x="${x + 2}" y="${y + 2}" width="38" height="38" rx="5"/>
-        ${index < 3 ? `<path class="p-tick" d="M${x + 11} ${y + 22}l8 9 14-18"/>` : ""}`).join("")}</svg>`,
+        ${index < 3 ? `<path class="p-tick" pathLength="1" style="--place:${index}" d="M${x + 11} ${y + 22}l8 9 14-18"/>` : ""}`).join("")}</svg>`,
   };
 
   function waysPanel() {
@@ -186,8 +186,8 @@ IDC.views = (function () {
         <h1 tabindex="-1">${show(klass.title)}</h1>
         <p class="page-lead">${t("chooseSubject")}</p>
         <ul class="copies">
-          ${store.subjectsFor(classId).map((subject) => `
-            <li>
+          ${store.subjectsFor(classId).map((subject, index) => `
+            <li style="--place:${index}">
               <a class="copy" data-subject="${subject.id}" href="${subjectLink(classId, subject.id)}">
                 <div class="copy-spine" aria-hidden="true"></div>
                 <div class="copy-label">
@@ -638,6 +638,17 @@ IDC.views = (function () {
     window.setTimeout(stop, 4000);
   }
 
+  // Urdu needs more room than English. Call this before a change of language, and what it returns
+  // afterwards: the part being read then stays where it was on the screen.
+  function notePlace() {
+    const part = [...document.querySelectorAll(".part")].find((item) => item.getBoundingClientRect().bottom > window.innerHeight / 4);
+    const top = part ? part.getBoundingClientRect().top : 0;
+    return () => {
+      const again = part && document.getElementById(part.id);
+      if (again) window.scrollBy({ top: again.getBoundingClientRect().top - top, behavior: "instant" });
+    };
+  }
+
   /* --- Teacher & Interpreter Corner --------------------------------------- */
 
   function resourceRows(resources) {
@@ -833,5 +844,5 @@ IDC.views = (function () {
     return say("notFoundTitle");
   }
 
-  return { home, classes, subjects, topics, lesson, goToSection, teachers, resourcePage, notFound };
+  return { home, classes, subjects, topics, lesson, goToSection, notePlace, teachers, resourcePage, notFound };
 })();

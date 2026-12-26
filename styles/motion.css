@@ -1,0 +1,383 @@
+/* ==========================================================================
+   Movement: short and calm, and never needed to understand a page.
+   Readers who ask their device for less motion get none of it, and neither does paper.
+   ========================================================================== */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring: linear(0, 0.34 7%, 0.8 17%, 1.05 28%, 1.09 35%, 1.03 50%, 0.995 68%, 1);
+    --forward: 1;
+    interpolate-size: allow-keywords;
+  }
+
+  :root[dir="rtl"] {
+    --forward: -1;
+  }
+
+  /* --- Under the pointer or the finger -------------------------------------- */
+  .button, .round, .switch button, .tabs button, .main-menu a, .book-tabs a, .lesson-nav a, .studio-tabs button,
+  .class-tile, .class-number, .copy, .ready-link, .resource-row, .kind-links a, .sign-links a, .ways a,
+  .chapter > summary, .chapter-number, .topic, .option, .input, .order-list li, .row-button, .editor-part > summary {
+    transition:
+      color 0.18s, background-color 0.18s, border-color 0.18s, opacity 0.18s,
+      box-shadow 0.35s var(--ease), translate 0.35s var(--ease), scale 0.35s var(--ease);
+  }
+
+  .icon, .class-number > span {
+    transition: fill 0.18s, translate 0.35s var(--ease), scale 0.35s var(--ease), rotate 0.35s var(--ease);
+  }
+
+  .main-menu a::after, .burger, .burger::before, .burger::after {
+    transition: scale 0.35s var(--ease), translate 0.35s var(--ease), rotate 0.35s var(--ease), background-size 0.2s;
+  }
+
+  .button:active, .round:active, .option:active, .ways a:active, .class-tile:active, .copy:active, .ready-link:active {
+    scale: 0.98;
+  }
+
+  @media (hover: hover) {
+    .main-menu a:hover::after {
+      scale: 1 1;
+    }
+
+    .class-tile:hover {
+      translate: 0 -3px;
+      box-shadow: 0 14px 26px -16px rgb(19 32 58 / 0.45);
+    }
+
+    .class-tile:hover .class-number > span {
+      scale: 1.08;
+    }
+
+    /* A copy is pulled a little out of the pile, and more of its pages show. */
+    .copy:hover {
+      translate: 0 -7px;
+      box-shadow: 0 1px 0 rgb(0 0 0 / 0.25), 5px 7px 0 -1px var(--paper), 6px 8px 0 -1px var(--line-strong), 0 26px 30px -20px rgb(19 32 58 / 0.55);
+    }
+
+    [dir="rtl"] .copy:hover {
+      box-shadow: 0 1px 0 rgb(0 0 0 / 0.25), -5px 7px 0 -1px var(--paper), -6px 8px 0 -1px var(--line-strong), 0 26px 30px -20px rgb(19 32 58 / 0.55);
+    }
+
+    .button:hover > .icon.flip, .copy:hover .copy-foot > .icon, .ready-link:hover > .icon, .resource-row:hover > .icon {
+      translate: calc(var(--forward) * 0.35rem) 0;
+    }
+
+    .kind-links a:hover .icon, .resource-row:hover .resource-icon .icon, .ways a:hover .icon, .sign-links a:hover .icon:first-child {
+      scale: 1.14;
+    }
+  }
+
+  /* --- The homepage opens: the tiles are laid one by one --------------------- */
+  [data-arrival="first"] :is(.hero-welcome, .hero h1, .hero-intro, .button.start) {
+    animation: rise 0.75s var(--ease) var(--wait, 0s) backwards;
+  }
+
+  [data-arrival="first"] .hero h1 { --wait: 0.07s; }
+  [data-arrival="first"] .hero-intro { --wait: 0.15s; }
+  [data-arrival="first"] .button.start { --wait: 0.23s; }
+
+  .way-tile:nth-child(1) { --wait: 0.15s; }
+  .way-tile:nth-child(2) { --wait: 0.25s; }
+  .way-tile:nth-child(3) { --wait: 0.35s; }
+  .way-tile:nth-child(4) { --wait: 0.45s; }
+  .way-tile:nth-child(5) { --wait: 0.55s; }
+
+  [data-arrival="first"] .way-tile {
+    animation: lay 0.6s var(--ease) var(--wait) backwards;
+  }
+
+  [data-arrival="first"] .hero + .tile-band {
+    animation: unroll 1.3s var(--ease) 0.3s backwards;
+  }
+
+  /* Each picture plays its own small movement: once at the start, and again under the pointer. */
+  :is([data-arrival="first"] .is-topic, .is-topic:hover) .way-picture > svg {
+    animation: turn 1s var(--ease) var(--wait) backwards;
+  }
+
+  :is([data-arrival="first"] .is-sign, .is-sign:hover) .picture-video .icon {
+    animation: sign 1.5s ease-in-out calc(var(--wait) + 0.2s) backwards;
+  }
+
+  :is([data-arrival="first"] .is-sign, .is-sign:hover) .picture-caption > span {
+    animation: rise 0.6s var(--ease) calc(var(--wait) + 0.45s) backwards;
+  }
+
+  :is([data-arrival="first"] .is-see, .is-see:hover) .p-line {
+    animation: slice 0.9s var(--spring) calc(var(--wait) + 0.15s) backwards;
+  }
+
+  :is([data-arrival="first"] .is-read, .is-read:hover) .picture-words > span {
+    animation: write 0.9s ease-in-out calc(var(--wait) + 0.15s) backwards;
+  }
+
+  :is([data-arrival="first"] .is-read, .is-read:hover) .picture-words > [lang="ur"] {
+    animation-name: write-urdu;
+    animation-delay: calc(var(--wait) + 0.6s);
+  }
+
+  :is([data-arrival="first"] .is-practise, .is-practise:hover) .p-tick {
+    stroke-dasharray: 1;
+    animation: tick 0.4s ease-out calc(var(--wait) + 0.25s + var(--place) * 0.2s) backwards;
+  }
+
+  .way-tile:hover {
+    --wait: 0s;
+  }
+
+  /* --- Class numbers and subject covers -------------------------------------- */
+  [data-arrival]:not([data-arrival="back"]) .page .class-number > span {
+    animation: number 0.8s var(--ease) calc(var(--place) * 0.08s) backwards;
+  }
+
+  [data-arrival]:not([data-arrival="back"]) .copies > li {
+    animation: rise 0.65s var(--ease) calc(var(--place) * 0.07s) backwards;
+  }
+
+  [data-arrival]:not([data-arrival="back"]) .ways li {
+    animation: rise 0.5s var(--ease) 0.15s backwards;
+  }
+
+  /* On the homepage the numbers roll into place as they are scrolled into view. */
+  @supports (animation-timeline: view()) {
+    .block .class-number > span {
+      animation: number linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 110%;
+    }
+
+    .site-header {
+      animation: header-shadow linear both;
+      animation-timeline: scroll();
+      animation-range: 0 5rem;
+    }
+  }
+
+  /* --- Things that open and close --------------------------------------------- */
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    overflow-clip-margin: 0.4rem;
+    opacity: 0;
+    transition: height 0.4s var(--ease), opacity 0.25s, content-visibility 0.4s allow-discrete;
+  }
+
+  details[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+
+  .chevron {
+    transition: rotate 0.4s var(--ease);
+  }
+
+  .main-menu.is-open {
+    transition: opacity 0.25s, translate 0.35s var(--ease);
+  }
+
+  @starting-style {
+    .main-menu.is-open {
+      opacity: 0;
+      translate: 0 -0.6rem;
+    }
+  }
+
+  .studio-notice:not([hidden]) {
+    animation: rise 0.4s var(--ease);
+  }
+
+  /* --- Practice ----------------------------------------------------------------- */
+  .tab-panel:not([hidden]) {
+    animation: rise 0.35s var(--ease);
+  }
+
+  .steps > li:not([hidden]) {
+    animation: step 0.5s var(--ease) calc(var(--place, 0) * 0.1s) backwards;
+  }
+
+  .feedback:not(:empty) {
+    animation: rise 0.35s var(--ease);
+  }
+
+  .feedback.is-right .icon {
+    animation: pop 0.6s var(--spring);
+  }
+
+  .feedback.is-wrong .icon {
+    animation: shake 0.45s ease-in-out;
+  }
+
+  /* --- From page to page ----------------------------------------------------------
+     data-move and data-morph are set by js/motion.js only while a page is changing. */
+  :root[data-move="forward"] { --move: var(--forward); }
+  :root[data-move="back"] { --move: calc(var(--forward) * -1); }
+  :root[data-move="fade"] { --move: 0; }
+
+  :root[data-move] .site-header { view-transition-name: header; }
+  :root[data-move] .main-menu a[aria-current]::after { view-transition-name: menu-line; }
+  :root[data-move] .subject-head, [data-morph="cover"] { view-transition-name: cover; }
+  :root[data-move] .ways { view-transition-name: ways; }
+
+  [data-morph="title"] {
+    view-transition-name: title;
+    width: fit-content;
+  }
+
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 0.5s;
+    animation-timing-function: var(--ease);
+  }
+
+  ::view-transition-old(root), ::view-transition-new(root) {
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-old(root) {
+    animation: leave 0.18s ease-in both;
+  }
+
+  ::view-transition-new(root) {
+    animation: arrive 0.5s var(--ease) 0.08s both;
+  }
+
+  :root[data-move="fade"]::view-transition-new(root) {
+    animation-duration: 0.35s;
+  }
+
+  /* The header stays still while the page under it changes. */
+  :root:not([data-move="fade"])::view-transition-old(header) {
+    display: none;
+  }
+
+  :root:not([data-move="fade"])::view-transition-new(header) {
+    animation: none;
+  }
+
+  /* The cover of a subject opens like a window into the coloured top of its page.
+     Its words keep their size and fade, instead of being stretched. */
+  ::view-transition-old(cover), ::view-transition-new(cover) {
+    width: 100%;
+    height: 100%;
+    object-fit: none;
+    object-position: left top;
+  }
+
+  :root[dir="rtl"]::view-transition-old(cover), :root[dir="rtl"]::view-transition-new(cover) {
+    object-position: right top;
+  }
+
+  ::view-transition-old(cover) { animation-duration: 0.16s; }
+  ::view-transition-new(cover) { animation-duration: 0.28s; }
+
+  /* The chosen title grows into the heading. */
+  ::view-transition-old(title), ::view-transition-new(title) {
+    width: auto;
+    height: 100%;
+  }
+
+  ::view-transition-old(title) { animation-duration: 0.2s; }
+  ::view-transition-new(title) { animation-duration: 0.3s; }
+
+  ::view-transition-new(ways):only-child {
+    animation: rise 0.45s var(--ease) 0.12s backwards;
+  }
+
+  /* --- The movements --------------------------------------------------------------- */
+  @keyframes rise {
+    from {
+      opacity: 0;
+      translate: 0 0.9rem;
+    }
+  }
+
+  @keyframes lay {
+    from {
+      opacity: 0;
+      scale: 0.93;
+    }
+  }
+
+  @keyframes unroll {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+  }
+
+  @keyframes turn {
+    from {
+      rotate: -90deg;
+      scale: 0.75;
+    }
+  }
+
+  @keyframes sign {
+    20% { translate: -0.35rem -0.15rem; rotate: -10deg; }
+    45% { translate: 0.35rem 0.1rem; rotate: 9deg; }
+    70% { translate: -0.2rem 0; rotate: -5deg; }
+  }
+
+  @keyframes slice {
+    from { translate: -8px 8px; }
+  }
+
+  @keyframes write {
+    from { clip-path: inset(-30% 100% -30% 0); }
+    to { clip-path: inset(-30% 0 -30% 0); }
+  }
+
+  @keyframes write-urdu {
+    from { clip-path: inset(-60% 0 -60% 100%); }
+    to { clip-path: inset(-60% 0 -60% 0); }
+  }
+
+  @keyframes tick {
+    from {
+      opacity: 0;
+      stroke-dashoffset: 1;
+    }
+
+    5% { opacity: 1; }
+  }
+
+  @keyframes number {
+    from { translate: 0 105%; }
+  }
+
+  @keyframes header-shadow {
+    to { box-shadow: 0 8px 20px -14px rgb(19 32 58 / 0.4); }
+  }
+
+  @keyframes step {
+    from {
+      opacity: 0;
+      translate: calc(var(--forward) * -1rem) 0;
+    }
+  }
+
+  @keyframes pop {
+    from { scale: 0.3; }
+  }
+
+  @keyframes shake {
+    20%, 60% { translate: -0.25rem 0; }
+    40%, 80% { translate: 0.25rem 0; }
+  }
+
+  @keyframes leave {
+    to {
+      opacity: 0;
+      translate: calc(var(--move) * -1.2rem) 0;
+    }
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: calc(var(--move) * 2rem) 0;
+    }
+  }
+}
