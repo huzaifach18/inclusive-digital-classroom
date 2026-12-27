@@ -79,6 +79,7 @@ IDC.store = (function () {
   async function ready() {
     // The minute in the address makes browsers fetch newly published content straight away.
     await loadScript(`published/site-data.js?v=${Math.floor(Date.now() / 60000)}`);
+    if (!window.IDC_PUBLISHED && !wantsPreview) throw new Error("published/site-data.js cannot be read.");
     data = tidy(window.IDC_PUBLISHED);
     if (!wantsPreview) return;
     await loadScript("js/owner/draft.js");

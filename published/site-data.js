@@ -1,28 +1,10 @@
 /* The website's content. This file is written by the owner studio (owner.html). */
 window.IDC_PUBLISHED = {
  "version": 4,
-<<<<<<< HEAD
- "updated": "2026-12-27T12:48:34.000Z",
+ "updated": "2026-12-27T13:12:44.000Z",
  "hidden": {},
  "books": [
   {
-=======
- "updated": "2026-12-27T12:55:48.325Z",
- "hidden": {},
- "books": [
-  {
-   "id": "book-my4rlq4ht44h",
-   "classId": "9",
-   "subjectId": "mathematics",
-   "title": {
-    "en": "",
-    "ur": ""
-   },
-   "unitWord": "chapter",
-   "chapters": []
-  },
-  {
->>>>>>> 950014da365ba54cde15eeed8aa3293555bc2ea0
    "id": "book-9-mathematics",
    "classId": "9",
    "subjectId": "mathematics",

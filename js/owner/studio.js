@@ -1301,7 +1301,7 @@
         settings.branch = await IDC.publish.checkGitHub(settings);
         await IDC.lock.saveSecret(settings);
         await IDC.publish.toGitHub(settings, files, report);
-      }, "Published. Visitors will see the update in about a minute.", `${settings.owner}/${settings.repository}`.toLowerCase());
+      }, "Published. Visitors will see the update in about a minute. If you also use GitHub Desktop, press Fetch origin and then Pull origin there before you commit anything.", `${settings.owner}/${settings.repository}`.toLowerCase());
     }
 
     if (form.dataset.form === "passcode") {

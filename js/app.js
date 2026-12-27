@@ -162,7 +162,7 @@
     try {
       await IDC.store.ready();
     } catch (error) {
-      main.innerHTML = '<div class="wrap page"><h1>The lessons could not be loaded</h1><p class="page-lead">Check your internet connection, then open this page again.</p></div>';
+      main.innerHTML = '<div class="wrap page"><h1>The lessons could not be loaded</h1><p class="page-lead">Check your internet connection, then open this page again. If you see this again, please tell the owner of the website.</p></div>';
       return;
     }
 

@@ -1,0 +1,3 @@
+# The owner studio writes these files as a whole. Two versions of them can never be mixed line by line:
+# when both the studio and this folder have changed one, choose which version to keep.
+published/*.js -merge
