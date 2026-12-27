@@ -52,6 +52,7 @@
   --blue-deep: #14296a;
   --blue-wash: #e6edfb;
   --teal: #0b6f78;
+  --teal-deep: #075058;
   --teal-wash: #dcf1f1;
   --gold: #f7b32b;
   --gold-wash: #fff0cc;
@@ -221,7 +222,12 @@ h1:focus, h2:focus, main:focus {
   font-family: var(--latin);
 }
 
-:lang(ur) h1, h1:lang(ur), :lang(ur) h2, h2:lang(ur), :lang(ur) h3, h3:lang(ur) {
+/* An English lesson on an otherwise Urdu page. */
+main[lang="en"] {
+  line-height: 1.6;
+}
+
+h1:lang(ur), h2:lang(ur), h3:lang(ur) {
   line-height: 1.9;
   letter-spacing: 0;
   font-weight: 700;
@@ -267,7 +273,7 @@ h1:focus, h2:focus, main:focus {
 }
 
 /* --------------------------------------------------------------------------
-   Fractions and sums
+   Fractions, roots and sums
    -------------------------------------------------------------------------- */
 .frac {
   display: inline-flex;
@@ -294,6 +300,45 @@ h1:focus, h2:focus, main:focus {
 
 .frac > span:last-child {
   padding-inline: 0.24em;
+}
+
+/* The root sign is drawn, so that its line always meets the line over the number. */
+.root {
+  display: inline-flex;
+  direction: ltr;
+  line-height: 1.12;
+  vertical-align: baseline;
+}
+
+.root > svg {
+  width: 0.58em;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.root > span {
+  align-self: baseline;
+  padding: 0.05em 0.08em 0;
+  border-top: 0.085em solid currentColor;
+  line-height: 1.12;
+  font-family: var(--latin);
+}
+
+.repeating {
+  border-top: 0.085em solid currentColor;
+  line-height: 1;
+}
+
+/* A number or sum inside Urdu moves to the next line as a whole when it can. */
+bdi[dir="ltr"] {
+  display: inline-block;
+}
+
+.formula {
+  font-family: var(--latin);
 }
 
 .sum {
@@ -392,7 +437,7 @@ h1:focus, h2:focus, main:focus {
   line-height: 1.35;
 }
 
-:lang(ur) .field > label {
+.field > label:lang(ur) {
   line-height: 1.9;
 }
 
@@ -409,6 +454,11 @@ h1:focus, h2:focus, main:focus {
 
 .input:lang(ur) {
   line-height: 1.9;
+}
+
+/* A box that takes either language changes its letters as soon as Urdu is typed. */
+.input:dir(rtl) {
+  font-family: var(--urdu);
 }
 
 textarea.input {

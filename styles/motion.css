@@ -14,8 +14,12 @@
     --forward: -1;
   }
 
+  main[dir="ltr"] {
+    --forward: 1;
+  }
+
   /* --- Under the pointer or the finger -------------------------------------- */
-  .button, .round, .switch button, .tabs button, .main-menu a, .book-tabs a, .lesson-nav a, .studio-tabs button,
+  .button, .round, .switch button, .hearing-button, .tabs button, .main-menu a, .book-tabs a, .lesson-nav a, .studio-tabs button, .lines button,
   .class-tile, .class-number, .copy, .ready-link, .resource-row, .kind-links a, .sign-links a, .ways a,
   .chapter > summary, .chapter-number, .topic, .option, .input, .order-list li, .row-button, .editor-part > summary {
     transition:
@@ -31,7 +35,7 @@
     transition: scale 0.35s var(--ease), translate 0.35s var(--ease), rotate 0.35s var(--ease), background-size 0.2s;
   }
 
-  .button:active, .round:active, .option:active, .ways a:active, .class-tile:active, .copy:active, .ready-link:active {
+  .button:active, .round:active, .hearing-button:active, .option:active, .ways a:active, .class-tile:active, .copy:active, .ready-link:active {
     scale: 0.98;
   }
 
@@ -187,7 +191,63 @@
     animation: rise 0.4s var(--ease);
   }
 
+  /* The hearing accessibility panel slides in from the side, and on phones from below. */
+  .hearing-panel, .hearing-panel::backdrop {
+    transition: translate 0.45s var(--ease), opacity 0.3s, overlay 0.45s allow-discrete, display 0.45s allow-discrete;
+  }
+
+  .hearing-panel:not([open]) {
+    translate: calc(var(--forward) * 100%) 0;
+  }
+
+  .hearing-panel:not([open])::backdrop {
+    opacity: 0;
+  }
+
+  @starting-style {
+    .hearing-panel[open] {
+      translate: calc(var(--forward) * 100%) 0;
+    }
+
+    .hearing-panel[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @media (max-width: 46rem) {
+    .hearing-panel:not([open]) {
+      translate: 0 100%;
+    }
+
+    @starting-style {
+      .hearing-panel[open] {
+        translate: 0 100%;
+      }
+    }
+  }
+
+  .hearing-row input, .hearing-row input::before {
+    transition: inset-inline-start 0.3s var(--ease), background-color 0.2s, border-color 0.2s;
+  }
+
+  /* One slow pulse of colour, far below the speed at which light can flash uncomfortably. */
+  .alert::before {
+    animation: glow 1.6s ease-out both;
+  }
+
+  .alert p {
+    animation: drop 0.45s var(--ease), fade 0.35s ease-in 2.25s forwards;
+  }
+
+  .return-button {
+    animation: rise 0.45s var(--ease) 0.4s backwards;
+  }
+
   /* --- Practice ----------------------------------------------------------------- */
+  .how-to li {
+    animation: rise 0.5s var(--ease) calc(var(--place) * 0.1s) backwards;
+  }
+
   .tab-panel:not([hidden]) {
     animation: rise 0.35s var(--ease);
   }
@@ -293,6 +353,23 @@
       opacity: 0;
       translate: 0 0.9rem;
     }
+  }
+
+  @keyframes drop {
+    from {
+      opacity: 0;
+      translate: 0 -1rem;
+    }
+  }
+
+  @keyframes fade {
+    to { opacity: 0; }
+  }
+
+  @keyframes glow {
+    from { opacity: 0; }
+    20% { opacity: 1; }
+    to { opacity: 0; }
   }
 
   @keyframes lay {

@@ -83,5 +83,5 @@ IDC.motion = (function () {
     });
   }
 
-  return { change, changePage, reorder };
+  return { isOn, change, changePage, reorder };
 })();

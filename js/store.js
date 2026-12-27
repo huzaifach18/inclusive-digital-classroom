@@ -9,7 +9,7 @@
    data = {
      hidden:    { "10": ["islamiyat"] }            subjects the owner has hidden, by class
      books:     [{ id, classId, subjectId, title, unitWord, chapters: [{ id, number, title, topics: [{ id, number, title }] }] }]
-     lessons:   { topicId: { ... } }               one lesson for a topic
+     lessons:   { topicId: { ... } }               one lesson for a topic. Its practice is a list of activities: [{ kind, title, items }]
      resources: [{ id, kind, classId, subjectId, chapterId, topicId, title, summary, body, file }]
    }
    Every piece of text is a pair: { en: "...", ur: "..." }.                                        */
@@ -34,13 +34,25 @@ IDC.store = (function () {
 
   const RESOURCE_KINDS = ["plan", "simple", "words", "interpreter", "method", "worksheet", "visual", "activity"];
 
-  const EMPTY = { version: 3, updated: "", hidden: {}, books: [], lessons: {}, resources: [] };
+  const EMPTY = { version: 4, updated: "", hidden: {}, books: [], lessons: {}, resources: [] };
   const wantsPreview = new URLSearchParams(window.location.search).has("preview");
 
   let data = EMPTY;
   let previewing = false;
 
   const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+  // Until version 3 a lesson kept each kind of practice in a list of its own.
+  function activitiesOf({ choice, blanks, match, order, short }) {
+    const { instruction, steps } = order || {};
+    return Object.entries({ choice, blanks, match, order: steps, short })
+      .filter(([, items]) => (items || []).length)
+      .map(([kind, items]) => ({ kind, title: (kind === "order" && instruction) || { en: "", ur: "" }, items }));
+  }
+
+  function tidyLesson(lesson) {
+    return { ...lesson, practice: Array.isArray(lesson.practice) ? lesson.practice : activitiesOf(lesson.practice || {}) };
+  }
 
   function tidy(source) {
     const safe = isObject(source) ? source : EMPTY;
@@ -49,7 +61,7 @@ IDC.store = (function () {
       updated: safe.updated || "",
       hidden: isObject(safe.hidden) ? safe.hidden : {},
       books: Array.isArray(safe.books) ? safe.books : [],
-      lessons: isObject(safe.lessons) ? safe.lessons : {},
+      lessons: isObject(safe.lessons) ? Object.fromEntries(Object.entries(safe.lessons).map(([topicId, lesson]) => [topicId, tidyLesson(lesson)])) : {},
       resources: Array.isArray(safe.resources) ? safe.resources : [],
     };
   }
@@ -103,11 +115,20 @@ IDC.store = (function () {
     return { ...question, options: options.map(({ option }) => option), answer };
   }
 
+  // What an activity needs before students can do it. Anything unfinished is left out.
+  const FINISHED = {
+    choice: (items) => keep(items, (question) => hasContent(question.question)).map(finishedChoice).filter((question) => question.answer >= 0 && question.options.length > 1),
+    blanks: (items) => keep(items, ({ prompt = {}, answers }) => /_{2,}/.test(`${prompt.en || ""}${prompt.ur || ""}`) && hasContent(answers)),
+    match: (items) => keep(items, (item) => hasContent(item.left) && hasContent(item.right)),
+    order: (items) => (keep(items, hasContent).length > 1 ? keep(items, hasContent) : []),
+    words: (items) => keep(items, (item) => hasContent(item.word)),
+    dictionary: (items) => keep(items, hasContent),
+    short: (items) => keep(items, (question) => hasContent(question.question)),
+  };
+
   // The lesson without anything the owner has started but not finished, so students never meet an empty box.
   function finished(content) {
-    const practice = content.practice || {};
     const summary = content.summary || {};
-    const order = { ...practice.order, steps: keep((practice.order || {}).steps, hasContent) };
     return {
       ...content,
       before: keep(content.before, hasContent),
@@ -118,13 +139,9 @@ IDC.store = (function () {
       videos: keep(content.videos, (video) => hasContent(video.src) || hasContent(video.link)),
       signs: keep(content.signs, (sign) => hasContent(sign.word) && /^https:\/\//.test(sign.url || "")),
       examples: keep(content.examples, (example) => hasContent(example.question)).map((example) => ({ ...example, steps: keep(example.steps, hasContent) })),
-      practice: {
-        choice: keep(practice.choice, (question) => hasContent(question.question)).map(finishedChoice).filter((question) => question.answer >= 0 && question.options.length > 1),
-        blanks: keep(practice.blanks, (blank) => /_{2,}/.test(`${(blank.prompt || {}).en || ""}${(blank.prompt || {}).ur || ""}`) && hasContent(blank.answers)),
-        match: keep(practice.match, (item) => hasContent(item.left) && hasContent(item.right)),
-        order: order.steps.length > 1 ? order : null,
-        short: keep(practice.short, (question) => hasContent(question.question)),
-      },
+      practice: keep(content.practice, (activity) => FINISHED[activity.kind])
+        .map((activity) => ({ ...activity, items: FINISHED[activity.kind](activity.items) }))
+        .filter((activity) => activity.items.length),
       summary: {
         points: keep(summary.points, hasContent),
         table: keep(summary.table, hasContent),

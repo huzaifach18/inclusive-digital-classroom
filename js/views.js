@@ -4,8 +4,8 @@ window.IDC = window.IDC || {};
 IDC.views = (function () {
   "use strict";
 
-  const { escape } = IDC.text;
-  const { t, say, show, showBlocks, sayValue, one, read, mode } = IDC.i18n;
+  const { escape, plain } = IDC.text;
+  const { t, say, show, showBlocks, sayValue, one, read, mode, main, onlyEnglish } = IDC.i18n;
   const icon = IDC.icon;
   const store = IDC.store;
 
@@ -382,34 +382,47 @@ IDC.views = (function () {
     return match ? match[1] : "";
   }
 
-  // Plain captions become one caption for the whole video; WebVTT and SRT keep their own timing.
-  function captionFile(text) {
-    const clean = String(text || "").trim();
-    const vtt = clean.startsWith("WEBVTT")
-      ? clean
-      : /-->/.test(clean)
-        ? `WEBVTT\n\n${clean.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`
-        : `WEBVTT\n\n00:00:00.000 --> 10:00:00.000\n${clean.replace(/\n{2,}/g, "\n")}`;
-    return URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
+  /* Captions in WebVTT or SRT, as lines with a start and an end in seconds. They appear on the video and
+     again in the transcript below it. Text without times gives no lines, and is only shown as a transcript. */
+  function captionLines(text) {
+    const seconds = (stamp) => stamp.trim().split(/\s/)[0].split(":").reduce((sum, part) => sum * 60 + parseFloat(part.replace(",", ".")), 0);
+    return String(text || "").replace(/\r/g, "").split(/\n{2,}/).map((block) => {
+      const rows = block.split("\n");
+      const at = rows.findIndex((row) => row.includes("-->"));
+      const [start, end] = at < 0 ? [] : rows[at].split("-->").map(seconds);
+      return { start, end, text: rows.slice(at + 1).join("\n").trim() };
+    }).filter((line) => line.end > line.start && line.text);
   }
 
-  const stripTimings = (text) => String(text || "")
-    .replace(/^WEBVTT.*$/m, "")
-    .replace(/^\d+\s*$/gm, "")
-    .replace(/^.*-->.*$/gm, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  /* The lines of a video in the chosen language. English and Urdu belong together when both have the same
+     number of lines. "words" is the content of each line, ready for show(). */
+  function linesOf(video) {
+    const captions = read(video.captions);
+    const all = { en: captionLines(captions.en), ur: captionLines(captions.ur) };
+    if (all.en.length === all.ur.length) return all.en.map((line, index) => ({ ...line, words: { en: line.text, ur: all.ur[index].text } }));
+    const lang = all[main()].length || !all.en.length ? main() : "en";
+    return all[lang].map((line) => ({ ...line, words: { [lang]: line.text } }));
+  }
+
+  // Captions of YouTube videos are switched on by their address. Uploaded videos have their own under the picture.
+  function setCaptions() {
+    const wish = IDC.hearing.isOn("captions") ? `&cc_load_policy=1&cc_lang_pref=${main()}` : "";
+    document.querySelectorAll("[data-youtube]").forEach((frame) => {
+      const address = `https://www.youtube-nocookie.com/embed/${frame.dataset.youtube}?rel=0${wish}`;
+      if (frame.getAttribute("src") !== address) frame.src = address;
+    });
+  }
 
   const videoName = (video) => (has(video.title) ? sayValue(video.title) : say(video.isPsl ? "pslVideo" : "video"));
 
   async function startVideo(slot, video) {
     const id = youTubeId(video.link);
-    const captions = read(video.captions);
     const name = escape(videoName(video));
     if (id) {
       slot.innerHTML = `
-        <div class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/${id}?cc_load_policy=1&rel=0" title="${name}" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen; encrypted-media; picture-in-picture" loading="lazy"></iframe></div>
+        <div class="video-frame"><iframe data-youtube="${id}" title="${name}" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen; encrypted-media; picture-in-picture" loading="lazy"></iframe></div>
         <p><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">${t("videoOpen")}</a></p>`;
+      setCaptions();
       return;
     }
     const address = await store.mediaUrl(video.src || video.link);
@@ -417,25 +430,117 @@ IDC.views = (function () {
       slot.innerHTML = `<p class="message">${t("videoProblem")}</p>`;
       return;
     }
-    const tracks = ["en", "ur"].filter((lang) => captions[lang]).map((lang) => `
-      <track kind="captions" srclang="${lang}" label="${lang === "ur" ? "اردو" : "English"}" src="${captionFile(captions[lang])}" ${lang === (mode() === "ur" ? "ur" : "en") || !captions.en ? "default" : ""}>`).join("");
+    // Captions stand under the picture, where they never cover a signing hand. All of them share one place,
+    // so the page keeps still while they change.
+    // Moving a hair into the video makes iPhones show its first picture instead of a black box.
+    const lines = linesOf(video);
     slot.innerHTML = `
-      <video controls playsinline preload="metadata" src="${escape(address)}" aria-label="${name}">${tracks}</video>
-      <p class="message" data-video-problem hidden>${t("videoProblem")} <a href="${escape(address)}" target="_blank" rel="noopener">${t("videoOpen")}</a></p>`;
-    slot.querySelector("video").addEventListener("error", () => {
-      slot.querySelector("[data-video-problem]").hidden = false;
+      <div class="player">
+        <video controls playsinline preload="metadata" src="${escape(address)}${address.startsWith("blob:") ? "" : "#t=0.001"}" aria-label="${name}"></video>
+        ${lines.length ? `
+          <div class="captions" data-when="captions">
+            <p aria-current="true">${icon("captions")} ${t("captionsHere")}</p>
+            ${lines.map((line, index) => `<p data-line="${index}">${show(line.words)}</p>`).join("")}
+          </div>` : ""}
+      </div>
+      <p class="message" data-video-problem hidden>${t("videoProblem")} <a href="${escape(address)}" target="_blank" rel="noopener">${t("videoOpen")}</a></p>
+      <div class="row video-tools no-print" data-when="replay">
+        <button type="button" class="button quiet small" data-watch-again>${icon("replay")} ${t("watchAgain")}</button>
+        <button type="button" class="button quiet small" data-slower aria-pressed="false">${icon("slow")} ${t("slower")}</button>
+      </div>`;
+    startPlayer(slot.closest(".video-block"), slot.querySelector("video"), lines);
+  }
+
+  // Captions, the buttons under the video, and the transcript that follows along.
+  function startPlayer(block, player, lines) {
+    if (lines.length) startCaptions(block, player, lines);
+    player.addEventListener("error", () => {
+      block.querySelector("[data-video-problem]").hidden = false;
     });
+    player.addEventListener("ended", () => IDC.alerts.show("info", t("videoEnded")));
+
+    const playFrom = (seconds) => {
+      player.currentTime = seconds;
+      player.scrollIntoView({ behavior: IDC.motion.isOn() ? "smooth" : "auto", block: "nearest" });
+      player.play().catch(() => {});
+    };
+    block.querySelector("[data-watch-again]").addEventListener("click", () => playFrom(0));
+    block.querySelector("[data-slower]").addEventListener("click", ({ currentTarget: button }) => {
+      const isSlow = button.getAttribute("aria-pressed") !== "true";
+      button.setAttribute("aria-pressed", String(isSlow));
+      player.playbackRate = isSlow ? 0.7 : 1;
+    });
+
+    block.querySelectorAll("[data-from]").forEach((line) => line.addEventListener("click", () => playFrom(Number(line.dataset.from))));
+  }
+
+  // The browser keeps the time. In full screen only the video itself is visible, so there it shows the captions too.
+  function startCaptions(block, player, lines) {
+    const tracks = [["en", "English"], ["ur", "اردو"]].filter(([lang]) => lines[0].words[lang]).map(([lang, label]) => {
+      const track = player.addTextTrack("captions", label, lang);
+      lines.forEach(({ start, end, words }, index) => {
+        const cue = new VTTCue(start, end, plain(words[lang], lang).replace(/&/g, "&amp;").replace(/</g, "&lt;"));
+        cue.id = String(index);
+        track.addCue(cue);
+      });
+      track.mode = "hidden";
+      return track;
+    });
+
+    tracks[0].addEventListener("cuechange", () => {
+      const [cue] = tracks[0].activeCues || [];
+      block.querySelectorAll(".captions [aria-current], .lines [aria-current]").forEach((line) => line.removeAttribute("aria-current"));
+      if (cue) block.querySelectorAll(`[data-line="${cue.id}"]`).forEach((line) => line.setAttribute("aria-current", "true"));
+    });
+
+    const fillScreen = (isFull) => {
+      const isWanted = (track) => tracks.length === 1 || mode() === "both" || track.language === main();
+      tracks.forEach((track) => {
+        track.mode = isFull && IDC.hearing.isOn("captions") && isWanted(track) ? "showing" : "hidden";
+      });
+    };
+    player.addEventListener("fullscreenchange", () => fillScreen(document.fullscreenElement === player));
+    player.addEventListener("webkitbeginfullscreen", () => fillScreen(true));
+    player.addEventListener("webkitendfullscreen", () => fillScreen(false));
+  }
+
+  function transcript(video) {
+    if (!has(video.captions)) return "";
+    const lines = linesOf(video);
+    const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+    const canJump = !youTubeId(video.link);
+    const row = (line, index) => {
+      const inside = `<span class="line-time">${clock(line.start)}</span> <span>${show(line.words)}</span>`;
+      return `<li>${canJump ? `<button type="button" data-line="${index}" data-from="${line.start}">${inside}</button>` : inside}</li>`;
+    };
+    return `
+      <details class="more transcript" data-when="transcripts" open>
+        <summary>${t("transcript")}</summary>
+        ${lines.length ? `
+          ${canJump ? `<p class="hint no-print" data-when="replay">${t("transcriptHelp")}</p>` : ""}
+          <ol class="lines">${lines.map(row).join("")}</ol>` : `<div class="plain-captions">${showBlocks(video.captions)}</div>`}
+      </details>`;
   }
 
   function videoBlock(video, index) {
-    const captions = read(video.captions);
     return `
       <div class="video-block">
         <h3>${has(video.title) ? show(video.title) : t(video.isPsl ? "pslVideo" : "video")}</h3>
         <div class="video-place" data-video="${index}"></div>
         ${video.isPsl && has(video.reviewer) ? `<p class="hint">${t("pslReviewed", { s: sayValue(video.reviewer) })}</p>` : ""}
-        ${captions.en || captions.ur ? `<details class="more"><summary>${t("captionsText")}</summary><div class="plain-captions">${showBlocks({ en: stripTimings(captions.en), ur: stripTimings(captions.ur) })}</div></details>` : ""}
+        ${transcript(video)}
       </div>`;
+  }
+
+  // Videos and signs. A lesson that has no sign language video yet says so, instead of leaving students to look for it.
+  function videoSection({ videos, signs }) {
+    if (!videos.length && !signs.length) return "";
+    const isMissing = IDC.hearing.isOn("psl") && !videos.some((video) => video.isPsl);
+    return [
+      videos.map(videoBlock).join(""),
+      isMissing ? `<p class="message no-print">${icon("sign")} <span>${t("pslPending")}</span></p>` : "",
+      signs.length ? signLinks(signs) : "",
+    ].join("");
   }
 
   function signLinks(signs) {
@@ -466,8 +571,6 @@ IDC.views = (function () {
 
   // The inside of every part of the lesson. A part with nothing in it is left out of the page.
   function lessonParts(content) {
-    const { practice } = content;
-    const hasPractice = [practice.choice, practice.blanks, practice.match, practice.short].some((list) => list.length) || practice.order;
     return {
       intro: `
         ${has(content.intro) ? `<div class="big-text">${showBlocks(content.intro)}</div>` : ""}
@@ -480,11 +583,18 @@ IDC.views = (function () {
           ${has(part.note) ? `<div class="note">${showBlocks(part.note)}</div>` : ""}
         </div>`).join("") + wordsTable(content.words),
       pictures: content.pictures.map(pictureBlock).join(""),
-      video: content.videos.map(videoBlock).join("") + (content.signs.length ? signLinks(content.signs) : ""),
+      video: videoSection(content),
       examples: content.examples.length ? "<div data-examples></div>" : "",
-      practice: hasPractice ? '<div class="practice" data-practice></div>' : "",
+      practice: content.practice.length ? '<div class="practice" data-practice></div>' : "",
       summary: summarySection(content.summary),
     };
+  }
+
+  // Sign language comes first, or is left out when the student has switched it off.
+  function forStudent(content) {
+    const { videos, words } = content;
+    if (IDC.hearing.isOn("psl")) return { ...content, videos: [...videos.filter((video) => video.isPsl), ...videos.filter((video) => !video.isPsl)] };
+    return { ...content, videos: videos.filter((video) => !video.isPsl), signs: [], words: words.map((item) => ({ ...item, sign: "" })) };
   }
 
   // The four ways to learn, each pointing at the part of this lesson that offers it.
@@ -503,6 +613,7 @@ IDC.views = (function () {
     const place = store.place(topicId);
     if (!place) return notFound(root);
     const { topic, chapter, book, subject, klass } = place;
+    onlyEnglish(subject.id === "english");
     const bookLink = subjectLink(klass.id, subject.id, book.id);
     const trail = crumbs([
       [one(wordPair("home")), "#/"],
@@ -524,7 +635,7 @@ IDC.views = (function () {
       return sayValue(topic.title);
     }
 
-    const content = store.lesson(topicId);
+    const content = forStudent(store.lesson(topicId));
     const parts = lessonParts(content);
     const ways = waysIn(content, parts);
     const stages = STAGES
@@ -535,6 +646,7 @@ IDC.views = (function () {
       one(has(book.title) ? book.title : subject.title),
       chapterLabel(book, chapter),
       has(content.pages) ? one(content.pages) : "",
+      has(content.type) ? one(content.type) : "",
     ].filter(Boolean).join(comma());
 
     let number = 0;
@@ -575,11 +687,13 @@ IDC.views = (function () {
         </div></div>
       </article>`;
 
-    startLesson(root, content, topicId);
+    const explained = [["explain", "secExplain"], ["video", "secVideo"], ["examples", "secExamples"]].filter(([id]) => parts[id].trim());
+    startLesson(root, content, topicId, explained.map(([id, label]) => [id, label, lessonLink(topicId, id)]));
     return sayValue(topic.title);
   }
 
-  function startLesson(root, content, topicId) {
+  // explained: the parts a student can look at again after a wrong answer.
+  function startLesson(root, content, topicId, explained) {
     root.querySelectorAll("[data-picture]").forEach(async (image) => {
       image.src = await store.mediaUrl(content.pictures[Number(image.dataset.picture)].src);
     });
@@ -588,8 +702,8 @@ IDC.views = (function () {
       const place = root.querySelector(selector);
       if (place) action(place);
     };
-    start("[data-examples]", (place) => IDC.practice.examples(place, content.examples));
-    start("[data-practice]", (place) => IDC.practice.start(place, content.practice, topicId));
+    start("[data-examples]", (place) => IDC.practice.examples(place, content.examples, topicId));
+    start("[data-practice]", (place) => IDC.practice.start(place, content.practice, topicId, explained));
     start("[data-print-summary]", (button) => button.addEventListener("click", () => {
       document.body.classList.add("print-summary");
       window.print();
@@ -844,5 +958,5 @@ IDC.views = (function () {
     return say("notFoundTitle");
   }
 
-  return { home, classes, subjects, topics, lesson, goToSection, notePlace, teachers, resourcePage, notFound };
+  return { home, classes, subjects, topics, lesson, goToSection, notePlace, setCaptions, teachers, resourcePage, notFound };
 })();

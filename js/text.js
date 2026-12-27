@@ -1,4 +1,4 @@
-/* Text helpers used on every page: safe HTML, fractions, simple formatting, numbers. */
+/* Text helpers used on every page: safe HTML, fractions and roots, simple formatting, numbers. */
 window.IDC = window.IDC || {};
 
 IDC.text = (function () {
@@ -10,33 +10,57 @@ IDC.text = (function () {
     return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, (char) => ENTITIES[char]);
   }
 
-  /* --- Fractions and sums ------------------------------------------------ */
+  /* --- Fractions, roots and sums ------------------------------------------- */
+
+  const FRACTION = /\{([\w√π]+)\/([\w√π]+)\}/g;
+  const ROOT = /√(\d+|π)/g;
+  const REPEATING = /(\.\d*)\{(\d+)\}/g;
+  const spokenRoot = (text, lang) => text.replace(ROOT, lang === "ur" ? "جذر $1" : "root $1");
 
   // {1/8} in any lesson text becomes a stacked fraction that is read aloud as words.
   function fraction(top, bottom, lang) {
-    const spoken = lang === "ur" ? `${top} بٹا ${bottom}` : `${top} over ${bottom}`;
+    const spoken = spokenRoot(`${top} ${lang === "ur" ? "بٹا" : "over"} ${bottom}`, lang);
     return `<span class="frac" role="img" aria-label="${spoken}"><span>${top}</span><span>${bottom}</span></span>`;
   }
 
-  // Sums such as "2 : 1" and "12,00,000 − 1,50,000" keep their left-to-right order inside Urdu.
-  const NUMBER = "(?:Rs\\.\\s?)?(?:\\{\\d+\\/\\d+\\}|\\d[\\d,]*(?:\\.\\d+)?)";
-  const SUM = new RegExp(`${NUMBER}(?:\\s?[:×÷+−=]\\s?${NUMBER})+`, "g");
+  // √16 is drawn with the line of the root sign over the number.
+  const ROOT_SIGN = '<svg viewBox="0 0 11 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12.5l2.6-1.7 3 7.2L10.6 1"/></svg>';
+  const root = (number, lang) => `<span class="root" role="img" aria-label="${lang === "ur" ? "جذر" : "root"} ${number}">${ROOT_SIGN}<span>${number}</span></span>`;
+
+  // 0.{6} gets a line over the digits that repeat for ever.
+  const repeating = (start, digits, lang) => `${start}<span class="repeating" role="img" aria-label="${digits} ${lang === "ur" ? "بار بار" : "repeating"}">${digits}</span>`;
+
+  // Numbers and sums such as "−2", "0.333...", "√2 = 1.41421..." and "12,00,000 − 1,50,000" keep their
+  // left-to-right order inside Urdu.
+  const NUMBER = "(?:Rs\\.\\s?)?[−-]?(?:\\{[\\w√π]+\\/[\\w√π]+\\}|√?(?:π|\\d(?:[\\d,]*\\d)?(?:\\.(?:\\d*\\{\\d+\\}|\\d+))?)(?:\\.{3}|…)?)";
+  const SUM = new RegExp(`${NUMBER}(?:\\s?[:×÷+−=]\\s?${NUMBER})*`, "g");
+
+  // A plain whole number needs no help, and neither does the end of a range such as 9-12.
+  const holdOrder = (words, hold) => words.replace(SUM, (sum, start) => (/^\d+$/.test(sum) || /\d$/.test(words.slice(0, start)) ? sum : hold(sum)));
 
   function inline(value, lang) {
     let html = escape(value).replace(/Rs\.\s(?=\d)/g, "Rs.\u00a0");
     if (lang === "ur") {
-      html = html.replace(SUM, (sum) => `<bdi dir="ltr">${sum}</bdi>`);
+      // Every second piece is the address of a link, which has to stay as it is.
+      html = html.split(/(\]\(https:[^\s)]*\))/).map((piece, index) => (index % 2 ? piece : holdOrder(piece, (sum) => `<bdi dir="ltr">${sum}</bdi>`))).join("");
     }
     return html
-      .replace(/\{(\d+)\/(\d+)\}/g, (whole, top, bottom) => fraction(top, bottom, lang))
+      .replace(FRACTION, (whole, top, bottom) => fraction(top, bottom, lang))
+      .replace(ROOT, (whole, number) => root(number, lang))
+      .replace(REPEATING, (whole, start, digits) => repeating(start, digits, lang))
+      .replace(/`([^`]+)`/g, '<bdi class="formula" dir="ltr">$1</bdi>')
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   }
 
-  // The same text without any formatting, for labels, menus and speech.
-  function plain(value) {
-    return String(value === null || value === undefined ? "" : value)
-      .replace(/\{(\d+)\/(\d+)\}/g, "$1/$2")
+  // The same text without any formatting, for labels, menus and captions. Inside Urdu, two invisible
+  // characters around a number or sum do what <bdi> does on the page.
+  function plain(value, lang) {
+    const words = String(value === null || value === undefined ? "" : value);
+    return (lang === "ur" ? holdOrder(words, (sum) => `\u2066${sum}\u2069`) : words)
+      .replace(FRACTION, "$1/$2")
+      .replace(REPEATING, (whole, start, digits) => `${start}${digits.repeat(digits.length < 3 ? 3 : 2)}...`)
+      .replace(/`([^`]+)`/g, lang === "ur" ? "\u2066$1\u2069" : "$1")
       .replace(/\*\*(.+?)\*\*/g, "$1")
       .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, "$1");
   }
@@ -140,13 +164,24 @@ IDC.text = (function () {
     return westernDigits(value)
       .toLowerCase()
       .replace(/rs\.?|rupees?|روپے|pkr|\/-/g, "")
+      .replace(/(\d)[٫۔](?=\d)/g, "$1.")
       .replace(/(\d)[,\s](?=\d)/g, "$1")
-      .replace(/[{}۔.!؟?]+$/g, "")
+      .replace(/[{}۔.…!؟?]+$/g, "")
       .replace(/[{}]/g, "")
       .replace(/\s*([/:])\s*/g, "$1")
+      .replace(/^\s*\./, "0.")
       .replace(/\s+/g, " ")
       .trim();
   }
 
-  return { escape, inline, plain, blocks, normaliseAnswer };
+  // An accepted answer such as 0.{6} stands for 0.666, 0.6666... and so on, however many digits are written.
+  function isAnswer(typed, accepted) {
+    const answer = normaliseAnswer(typed);
+    const [, start, digits] = String(accepted).match(/^(\d*\.\d*)\{(\d+)\}$/) || [];
+    if (!digits) return answer === normaliseAnswer(accepted);
+    const written = answer.startsWith(start) ? answer.slice(start.length) : "";
+    return written.length >= Math.max(3, digits.length * 2) && digits.repeat(written.length).startsWith(written);
+  }
+
+  return { escape, inline, plain, blocks, isAnswer };
 })();

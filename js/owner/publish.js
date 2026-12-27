@@ -27,7 +27,7 @@ IDC.publish = (function () {
     if ((await IDC.draft.missingFiles(draft)).length) {
       throw new Error("One uploaded file is missing from this browser. Upload it again in the lesson, then publish.");
     }
-    let json = JSON.stringify({ ...draft, version: 2, updated: new Date().toISOString() });
+    let json = JSON.stringify({ ...draft, updated: new Date().toISOString() });
     const media = [];
     for (const record of await IDC.draft.filesIn(draft)) {
       const { slug, extension } = safeName(record.name);

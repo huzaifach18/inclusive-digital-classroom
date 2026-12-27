@@ -9,7 +9,7 @@
 (function () {
   "use strict";
 
-  const { say, fillPage } = IDC.i18n;
+  const { say, fillPage, onlyEnglish } = IDC.i18n;
   const main = document.getElementById("main");
   const positions = {};
   let shown = { address: null, lesson: null };
@@ -32,6 +32,7 @@
   function draw({ parts, query }) {
     const [page, first, second, third] = parts;
     const { views } = IDC;
+    onlyEnglish(false); // The lesson itself says when it is an English lesson.
     if (!page) return views.home(main);
     if (page === "classes") return views.classes(main);
     if (page === "class" && second) return views.topics(main, first, second, third);
@@ -69,6 +70,7 @@
     const { parts } = parse();
     if (parts[0] === "lesson" && parts[1] === shown.lesson) {
       show({ keepPlace: false });
+      followedLink = null;
       return;
     }
     const level = depth(parts);
@@ -102,6 +104,8 @@
     // On the very first page the keyboard starts at the top, so the skip link and the menu come first.
     const isFirst = shown.address === null;
     const title = draw(route);
+    main.lang = IDC.i18n.main();
+    main.dir = main.lang === "ur" ? "rtl" : "ltr";
     document.title = page ? `${title} | ${say("siteName")}` : `${say("siteName")}: ${say("motto")}`;
     markMenu(page);
     shown = { address, lesson: page === "lesson" ? first : null, depth: depth(route.parts) };
@@ -179,6 +183,16 @@
       main.removeAttribute("data-arrival");
       fillPage(document);
       show({ keepPlace: true });
+    });
+    // Most choices only show or hide things. Sign language changes which parts a lesson has.
+    window.addEventListener("idc:hearing", ({ detail: name }) => {
+      if (name === "captions") IDC.views.setCaptions();
+      if (name === "psl" && shown.lesson) {
+        const returnToPlace = IDC.views.notePlace();
+        main.removeAttribute("data-arrival");
+        show({ keepPlace: true });
+        returnToPlace();
+      }
     });
     noteArrival("first");
     show({ keepPlace: false });

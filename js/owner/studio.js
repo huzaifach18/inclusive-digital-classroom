@@ -481,8 +481,8 @@
 
   function emptyLesson() {
     return {
-      intro: pair(), pages: pair(), before: [], objectives: [], explanation: [], words: [], pictures: [], videos: [], signs: [], examples: [],
-      practice: { choice: [], blanks: [], match: [], order: { instruction: { en: "Put the steps in the correct order.", ur: "مراحل کو درست ترتیب میں لگائیں۔" }, steps: [] }, short: [] },
+      intro: pair(), type: pair(), pages: pair(), before: [], objectives: [], explanation: [], words: [], pictures: [], videos: [], signs: [], examples: [],
+      practice: [],
       summary: { points: [], table: [], formulas: [], mistakes: [] },
     };
   }
@@ -496,6 +496,9 @@
         <tr><td><code>## Heading</code></td><td>A heading</td></tr>
         <tr><td><code>**word**</code></td><td>Bold</td></tr>
         <tr><td><code>{1/8}</code></td><td>A fraction</td></tr>
+        <tr><td><code>√16</code></td><td>A root. Copy the sign √ from here.</td></tr>
+        <tr><td><code>0.{6}</code></td><td>A line over the digits that repeat</td></tr>
+        <tr><td><code>&#96;F = 2 × C&#96;</code></td><td>A formula with letters, kept in its order inside Urdu. The sign &#96; is on the key above Tab.</td></tr>
         <tr><td><code>| Name | Meaning |</code></td><td>A row of a table. The first row is its heading.</td></tr>
         <tr><td><code>&gt; Remember this</code></td><td>A note in a coloured box</td></tr>
         <tr><td><code>______</code></td><td>A line to write on, for worksheets</td></tr>
@@ -513,7 +516,7 @@
       ${bilingual(`${path}.title`, "Title")}
       ${input(`${path}.link`, { label: "YouTube link", type: "url", placeholder: "https://www.youtube.com/watch?v=...", hint: "Best for long videos. On YouTube, choose “Unlisted” if the video should not appear in searches." })}
       ${upload(`${path}.src`, "video", "Or upload the video")}
-      ${bilingual(`${path}.captions`, "Captions", { long: 5, hint: "Every video needs captions. Paste subtitles with times (WebVTT or SRT), or the full text of what is said or signed." })}
+      ${bilingual(`${path}.captions`, "Captions", { long: 5, hint: "Every video needs captions. Paste subtitles with times (WebVTT or SRT). They appear with the video, and again as its transcript. Text without times is shown as a transcript only." })}
       ${get(`${path}.isPsl`) ? bilingual(`${path}.reviewer`, "Who checked the sign language?", { placeholder: "Name and role" }) : ""}`;
   }
 
@@ -530,12 +533,65 @@
       ${bilingual(`${path}.explanation`, "Why is it correct?", { long: 1 })}`;
   }
 
+  /* The kinds of practice activity, and what one item of each is made of. */
+  const ACTIVITIES = {
+    choice: {
+      label: "Multiple choice", item: "Question", fields: choiceFields,
+      blank: () => ({ question: pair(), options: [pair(), pair(), pair(), pair()], answer: 0, explanation: pair() }),
+    },
+    blanks: { label: "Fill in the blanks", item: "Sentence", fields: blankFields, blank: () => ({ prompt: pair(), answers: [], hint: pair() }) },
+    match: {
+      label: "Match", item: "Pair", blank: () => ({ left: pair(), right: pair() }),
+      fields: (path) => `${bilingual(`${path}.left`, "Left side")}${bilingual(`${path}.right`, "Matches with")}`,
+    },
+    order: {
+      label: "Put in order", item: "Step", blank: pair, isCompact: true, fields: (path) => inBoth(path, { long: 1 }),
+      hint: "Add the steps in the correct order. Students see them mixed.",
+    },
+    words: {
+      label: "Vocabulary: write the meaning", item: "Word", blank: () => ({ word: pair(), meaning: pair() }), isCompact: true,
+      fields: (path) => `<div class="two">${input(`${path}.word.en`, { label: "Word in English" })}${input(`${path}.meaning.ur`, { label: "Meaning in Urdu" })}</div>`,
+      hint: "Put ، between two meanings that are both right.",
+    },
+    dictionary: {
+      label: "Dictionary work", item: "Word", blank: pair, isCompact: true, fields: (path) => input(`${path}.en`, { label: "Word in English" }),
+      hint: "For each word students write its spelling, meaning, pronunciation, part of speech and an example sentence.",
+    },
+    short: {
+      label: "Short questions", item: "Question", blank: () => ({ question: pair(), answer: pair() }),
+      fields: (path) => `${bilingual(`${path}.question`, "Question", { long: 1 })}${bilingual(`${path}.answer`, "Model answer", { long: 3 })}`,
+    },
+  };
+
+  const activityLetter = (index) => String.fromCharCode(65 + index);
+
+  function activityFields(path) {
+    const { item, blank, fields, isCompact, hint } = ACTIVITIES[get(`${path}.kind`)];
+    return `
+      ${select(`${path}.kind`, "Kind of activity", Object.entries(ACTIVITIES).map(([kind, { label }]) => [kind, label]), "data-activity-kind")}
+      ${bilingual(`${path}.title`, "Title (optional)")}
+      ${hint ? `<p class="hint">${hint}</p>` : ""}
+      ${list(`${path}.items`, { title: numbered(item), addLabel: `Add a ${item.toLowerCase()}`, blank, isCompact, row: fields })}`;
+  }
+
+  const activityList = (path, topicId) => list(path, {
+    title: (index) => `activity ${activityLetter(index)}`,
+    addLabel: "Add an activity",
+    blank: () => ({ kind: "choice", title: pair(), items: [] }),
+    fold: ({ kind, title, items }, index) => ({
+      id: `activity-${topicId}-${index}`,
+      title: `Activity ${activityLetter(index)}: ${name(title) || ACTIVITIES[kind].label}`,
+      note: plural(items.length, ACTIVITIES[kind].item.toLowerCase()),
+    }),
+    row: activityFields,
+  });
+
   function blankFields(path) {
     const id = `a-${slug(path)}`;
     return `
       ${bilingual(`${path}.prompt`, "Sentence, with ____ where the answer goes", { long: 1 })}
       <div class="field"><label for="${id}">Accepted answers, with | between them</label><input class="input" id="${id}" data-split="${path}.answers" value="${escape((get(`${path}.answers`) || []).join(" | "))}">
-        <span class="hint">Commas, “Rs.” and capital letters are ignored, so 5,00,000 and 500000 count as the same.</span></div>
+        <span class="hint">Commas, “Rs.” and capital letters are ignored, so 5,00,000 and 500000 count as the same. Write 0.{6} to accept 0.666, 0.6666... and so on.</span></div>
       ${bilingual(`${path}.hint`, "Hint (optional)", { long: 1 })}`;
   }
 
@@ -584,6 +640,7 @@
 
       ${part("intro", "1. Introduction", `
         ${bilingual(`${base}.intro`, "What is this topic about?", { long: 4 })}
+        ${bilingual(`${base}.type`, "Type of lesson (optional)", { placeholder: "Reading / Prose" })}
         ${bilingual(`${base}.pages`, "Textbook pages (optional)", { placeholder: "Pages 35 to 39" })}
         <h3>What students should already know</h3>
         ${shortList(`${base}.before`, "point", "Add a point")}`, isDone("intro"))}
@@ -615,26 +672,18 @@
         ${list(`${base}.signs`, { title: numbered("sign"), addLabel: "Add a sign", blank: () => ({ word: pair(), url: "" }), isCompact: true, row: (path) => `
           <div class="three">${input(`${path}.word.en`, { label: "Word in English" })}${input(`${path}.word.ur`, { label: "Word in Urdu" })}${input(`${path}.url`, { label: "Address of its page", type: "url" })}</div>` })}`, isDone("video"))}
 
-      ${part("examples", "6. Worked examples", list(`${base}.examples`, { title: numbered("Example"), addLabel: "Add an example", blank: () => ({ question: pair(), steps: [] }), row: (path) => `
+      ${part("examples", "6. Worked examples", list(`${base}.examples`, { title: numbered("Example"), addLabel: "Add an example", blank: (rows) => ({ part: structuredClone((rows[rows.length - 1] || {}).part || pair()), question: pair(), steps: [], answer: pair() }), row: (path) => `
+        ${bilingual(`${path}.part`, "Heading above it (optional)", { placeholder: "Part A: Identify the type of decimal", hint: "Examples with the same heading stand together under it." })}
         ${bilingual(`${path}.question`, "Question", { long: 2 })}
         <h4>Steps</h4>
         ${list(`${path}.steps`, { title: numbered("Step"), addLabel: "Add a step", blank: () => ({ text: pair(), math: "" }), row: (stepPath) => `
           ${bilingual(`${stepPath}.text`, "What to do", { long: 1 })}
-          ${input(`${stepPath}.math`, { label: "Calculation (optional)", placeholder: "{1/4} × 200 = 50" })}` })}` }), isDone("examples"))}
+          ${input(`${stepPath}.math`, { label: "Calculation (optional)", placeholder: "{1/4} × 200 = 50" })}` })}
+        ${bilingual(`${path}.answer`, "Answer", { long: 1 })}` }), isDone("examples"))}
 
       ${part("practice", "7. Practice", `
-        <h3>Multiple choice</h3>
-        ${list(`${base}.practice.choice`, { title: numbered("Question"), addLabel: "Add a question", blank: () => ({ question: pair(), options: [pair(), pair(), pair(), pair()], answer: 0, explanation: pair() }), row: choiceFields })}
-        <h3>Fill in the blanks</h3>
-        ${list(`${base}.practice.blanks`, { title: numbered("Sentence"), addLabel: "Add a sentence", blank: () => ({ prompt: pair(), answers: [], hint: pair() }), row: blankFields })}
-        <h3>Match</h3>
-        ${list(`${base}.practice.match`, { title: numbered("Pair"), addLabel: "Add a pair", blank: () => ({ left: pair(), right: pair() }), row: (path) => `${bilingual(`${path}.left`, "Left side")}${bilingual(`${path}.right`, "Matches with")}` })}
-        <h3>Put in order</h3>
-        ${bilingual(`${base}.practice.order.instruction`, "Instruction")}
-        <p class="hint">Add the steps in the correct order. Students see them mixed.</p>
-        ${shortList(`${base}.practice.order.steps`, "step", "Add a step")}
-        <h3>Short questions</h3>
-        ${list(`${base}.practice.short`, { title: numbered("Question"), addLabel: "Add a question", blank: () => ({ question: pair(), answer: pair() }), row: (path) => `${bilingual(`${path}.question`, "Question", { long: 1 })}${bilingual(`${path}.answer`, "Model answer", { long: 3 })}` })}`, isDone("practice"))}
+        <p class="hint">Add as many activities as the lesson plan has, in the same order.</p>
+        ${activityList(`${base}.practice`, topic.id)}`, isDone("practice"))}
 
       ${part("summary", "8. Summary", `
         <h3>Key points</h3>${shortList(`${base}.summary.points`, "point", "Add a point")}
@@ -690,13 +739,25 @@
 
   /* --- Checking the content before publishing -------------------------------------- */
 
+  // What can be missing in one item of an activity.
+  const PROBLEMS = {
+    choice: ({ question, options, answer }) => (name(question) && !name(options[answer]) ? "has no correct answer" : ""),
+    blanks: ({ prompt, answers }) => {
+      const sentences = Object.values(read(prompt)).filter(Boolean);
+      if (!sentences.every((sentence) => /_{2,}/.test(sentence))) return "has no ____ to fill in";
+      return sentences.length && !answers.length ? "has no accepted answer" : "";
+    },
+    match: ({ left, right }) => (Boolean(name(left)) !== Boolean(name(right)) ? "is not complete" : ""),
+    words: ({ word, meaning }) => (name(word) && !name(meaning) ? "has no meaning" : ""),
+    short: ({ question, answer }) => (name(question) && !name(answer) ? "has no model answer" : ""),
+  };
+
   function findProblems() {
     const found = [];
     Object.entries(draft.lessons).forEach(([topicId, lesson]) => {
       const place = placeOf(topicId);
       if (!place || lesson.hidden) return;
       const add = (message) => found.push({ topicId, lesson: name(place.topic.title) || "Unnamed topic", message });
-      const practice = lesson.practice || {};
       if (!hasContent(finished(lesson))) {
         add("This lesson is empty, so students cannot open it yet.");
         return;
@@ -710,14 +771,10 @@
         else if (!name(video.captions)) add(`Video ${index + 1} has no captions.`);
         if ((video.src || video.link) && video.isPsl && !name(video.reviewer)) add(`Nobody is named as having checked the sign language in video ${index + 1}.`);
       });
-      (practice.choice || []).forEach((question, index) => {
-        if (name(question.question) && !name((question.options || [])[question.answer])) add(`Multiple choice question ${index + 1} has no correct answer.`);
-      });
-      (practice.blanks || []).forEach((blank, index) => {
-        const { en, ur } = read(blank.prompt);
-        if (![en, ur].filter(Boolean).every((sentence) => /_{2,}/.test(sentence))) add(`Sentence ${index + 1} has no ____ to fill in.`);
-        else if ((en || ur) && !(blank.answers || []).length) add(`Sentence ${index + 1} has no accepted answer.`);
-      });
+      (lesson.practice || []).forEach((activity, activityIndex) => activity.items.forEach((item, index) => {
+        const problem = PROBLEMS[activity.kind] && PROBLEMS[activity.kind](item);
+        if (problem) add(`Activity ${activityLetter(activityIndex)}: ${ACTIVITIES[activity.kind].item.toLowerCase()} ${index + 1} ${problem}.`);
+      }));
     });
     return found;
   }
@@ -953,7 +1010,7 @@
       lessons.forEach((topic) => delete draft.lessons[topic.id]);
       return true;
     }
-    const { id, number, ...content } = item;
+    const { id, number, kind, ...content } = item;
     return !hasContent(content) || window.confirm(topics.length && item.topics ? `Delete “${name(item.title)}” and its ${plural(topics.length, "topic")}?` : "Delete this?");
   }
 
@@ -1071,6 +1128,16 @@
     } else if (dataset.pick) {
       Object.assign(view, dataset.pick === "bookId" ? {} : { bookId: "" }, { [dataset.pick]: field.value });
       drawAt(field);
+    } else if ("activityKind" in dataset) {
+      const items = dataset.path.replace(/kind$/, "items");
+      if (hasContent(get(items)) && !window.confirm("Another kind of activity has other questions. Delete the ones that are in it now?")) {
+        field.value = get(dataset.path);
+        return;
+      }
+      put(dataset.path, field.value);
+      put(items, []);
+      changed();
+      drawAt(field);
     } else if (field.tagName === "SELECT" && dataset.path) {
       put(dataset.path, field.value);
       const base = dataset.path.replace(/\.[^.]+$/, "");
@@ -1169,7 +1236,7 @@
       IDC.publish.download(await IDC.publish.backup(draft), `classroom-backup-${new Date().toISOString().slice(0, 10)}.json`);
       tell("The backup was downloaded. Keep it somewhere safe.");
     } else if ("older" in dataset) {
-      draft = await IDC.older.bringIn(IDC.older.find(), draft);
+      draft = IDC.store.tidy(await IDC.older.bringIn(IDC.older.find(), draft));
       await saveNow();
       notice = { message: "Your earlier work was added. Look for “Earlier chapters” in each class and subject.", isProblem: false };
       draw();
@@ -1336,6 +1403,15 @@
     await enter();
   });
 
+  // Brings in what the website has gained since "before", so that publishing the draft does not remove it.
+  function addWhatIsNew(before) {
+    ["books", "resources"].forEach((list) => {
+      const known = new Set([...before[list], ...draft[list]].map((item) => item.id));
+      draft[list].push(...published[list].filter((item) => !known.has(item.id)));
+    });
+    draft.lessons = { ...Object.fromEntries(Object.entries(published.lessons).filter(([topicId]) => !before.lessons[topicId])), ...draft.lessons };
+  }
+
   async function enter() {
     published = IDC.store.tidy(window.IDC_PUBLISHED);
     const saved = await IDC.draft.load();
@@ -1345,11 +1421,13 @@
     // After publishing to GitHub from a copy on this computer, that copy is older than the public website.
     if (base && base.stamp > (published.updated || "")) published = IDC.store.tidy(base.data);
 
-    // The website may have been updated from another computer since this draft was started.
+    // The website may have been updated somewhere else since this draft was started.
     if (saved && base && (published.updated || "") > base.stamp) {
-      const keep = withoutStamp(draft) !== withoutStamp(published)
-        && window.confirm("The website was updated since you last used this browser.\n\nOK: keep the unpublished changes in this browser.\nCancel: start again from the published website.");
-      if (!keep) draft = structuredClone(published);
+      const before = IDC.store.tidy(base.data);
+      const keep = withoutStamp(draft) !== withoutStamp(before)
+        && window.confirm("The website was updated since you last used this browser.\n\nOK: keep the unpublished changes in this browser, together with what is new on the website.\nCancel: start again from the published website.");
+      if (keep) addWhatIsNew(before);
+      else draft = structuredClone(published);
     }
     await IDC.draft.save(draft);
     await IDC.draft.saveBase(published);

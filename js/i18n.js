@@ -22,6 +22,28 @@ IDC.i18n = (function () {
     language: ["Language", "زبان"],
     bothLanguages: ["Both", "دونوں"],
 
+    // Hearing accessibility panel
+    hearing: ["Hearing accessibility", "سماعتی سہولیات"],
+    hearingIntro: [
+      "Choose what helps you. Your choices work on every page and are remembered on this device.",
+      "جو چیزیں آپ کی مدد کریں، انھیں آن رکھیں۔ آپ کا انتخاب ہر صفحے پر کام کرتا ہے اور اس آلے پر یاد رہتا ہے۔",
+    ],
+    hear_captions: ["Turn captions on", "کیپشن آن کریں"],
+    hear_captions_about: ["Display subtitles for all educational videos.", "تمام تعلیمی ویڈیوز کے سب ٹائٹل دکھائیں۔"],
+    hear_psl: ["Pakistan Sign Language (PSL)", "پاکستانی اشاروں کی زبان (PSL)"],
+    hear_psl_about: ["Show interpreter-supported video explanations where available.", "جہاں دستیاب ہو، ترجمان کے ساتھ ویڈیو وضاحت دکھائیں۔"],
+    hear_transcripts: ["Text transcripts", "تحریری متن"],
+    hear_transcripts_about: ["Provide written versions of video and audio lessons.", "ویڈیو اور آڈیو اسباق کا تحریری متن فراہم کریں۔"],
+    hear_alerts: ["Visual notifications", "بصری اطلاعات"],
+    hear_alerts_about: ["Show visual alerts instead of sound-only notifications.", "صرف آواز والی اطلاع کے بجائے نظر آنے والی اطلاع دکھائیں۔"],
+    hear_instructions: ["Visual instructions", "بصری ہدایات"],
+    hear_instructions_about: ["Display written and illustrated instructions for activities.", "سرگرمیوں کے لیے تحریری اور تصویری ہدایات دکھائیں۔"],
+    hear_replay: ["Replay explanations", "وضاحت دوبارہ دیکھیں"],
+    hear_replay_about: ["Allow students to replay videos and revisit explanations.", "طلبہ ویڈیو دوبارہ چلا سکیں اور وضاحت دوبارہ دیکھ سکیں۔"],
+    on: ["On", "آن"],
+    off: ["Off", "آف"],
+    close: ["Close", "بند کریں"],
+
     // Homepage
     welcome: ["Welcome to Inclusive Digital Classroom", "انکلوسیو ڈیجیٹل کلاس روم میں خوش آمدید"],
     homeIntro: [
@@ -112,7 +134,13 @@ IDC.i18n = (function () {
     video: ["Video", "ویڈیو"],
     pslVideo: ["Pakistan Sign Language video", "پاکستانی اشاروں کی زبان کی ویڈیو"],
     pslReviewed: ["Sign language checked by: %s", "اشاروں کی زبان کی جانچ: %s"],
-    captionsText: ["Captions as text", "کیپشن تحریر میں"],
+    pslPending: ["The Pakistan Sign Language video for this lesson is not ready yet.", "اس سبق کی پاکستانی اشاروں کی زبان کی ویڈیو ابھی تیار نہیں۔"],
+    captionsHere: ["Captions appear here.", "کیپشن یہاں نظر آئیں گے۔"],
+    transcript: ["Transcript", "تحریری متن"],
+    transcriptHelp: ["Choose a line to watch that part of the video.", "ویڈیو کا کوئی حصہ دیکھنے کے لیے اس کی سطر چنیں۔"],
+    watchAgain: ["Watch again", "دوبارہ دیکھیں"],
+    slower: ["Slower", "آہستہ چلائیں"],
+    videoEnded: ["The video has ended.", "ویڈیو ختم ہو گئی۔"],
     signsTitle: ["Signs for this lesson", "اس سبق کے اشارے"],
     signsText: ["Each word opens its video in the Pakistan Sign Language dictionary by FESF, in a new tab.", "ہر لفظ FESF کی پاکستانی اشاروں کی زبان کی لغت میں اپنی ویڈیو نئی ٹیب میں کھولتا ہے۔"],
     videoProblem: ["This video could not be played here.", "یہ ویڈیو یہاں نہیں چل سکی۔"],
@@ -125,13 +153,18 @@ IDC.i18n = (function () {
     hideSteps: ["Hide the steps", "مراحل چھپائیں"],
     allStepsShown: ["All steps are shown.", "تمام مراحل دکھا دیے گئے ہیں۔"],
     tryFirst: ["Try it on paper first. Then open the steps one at a time.", "پہلے کاغذ پر خود حل کریں۔ پھر ایک ایک مرحلہ کھولیں۔"],
+    answer: ["Answer", "جواب"],
+    watchSteps: ["Watch the steps again", "مراحل دوبارہ دیکھیں"],
 
     // Practice
-    practiceKinds: ["Kinds of practice", "مشق کی اقسام"],
+    activities: ["Activities", "سرگرمیاں"],
+    activity: ["Activity %n", "سرگرمی %n"],
     kindChoice: ["Multiple choice", "درست جواب چنیں"],
     kindBlanks: ["Fill in the blanks", "خالی جگہ پُر کریں"],
     kindMatch: ["Match", "ملائیں"],
     kindOrder: ["Put in order", "ترتیب دیں"],
+    kindWords: ["Vocabulary", "ذخیرۂ الفاظ"],
+    kindDictionary: ["Dictionary", "لغت"],
     kindShort: ["Short questions", "مختصر سوالات"],
     question: ["Question %n", "سوال %n"],
     check: ["Check", "جانچیں"],
@@ -148,12 +181,46 @@ IDC.i18n = (function () {
     shortHelp: ["Write your own answer first. Then compare it with the model answer.", "پہلے اپنا جواب لکھیں۔ پھر اسے نمونے کے جواب سے ملائیں۔"],
     matchHelp: ["Choose the correct match for each line.", "ہر سطر کے لیے درست جوڑ چنیں۔"],
     choose: ["Choose", "چنیں"],
+    wordsHelp: ["Write the meaning of each word. Then check your answers.", "ہر لفظ کا مطلب لکھیں۔ پھر اپنے جوابات جانچیں۔"],
+    showMeanings: ["Show all meanings", "تمام مطلب دکھائیں"],
+    compareWith: ["Compare with:", "اس سے موازنہ کریں:"],
+    compareHelp: ["Compare your meanings with the ones shown. Another word can be right too.", "اپنے لکھے ہوئے مطلب کا دیے گئے مطلب سے موازنہ کریں۔ کوئی دوسرا لفظ بھی درست ہو سکتا ہے۔"],
+    dictionaryHelp: ["Find each word in a dictionary and write what you find.", "ہر لفظ لغت میں تلاش کریں اور جو ملے وہ لکھیں۔"],
+    spelling: ["Spelling", "ہجے"],
+    pronunciation: ["Pronunciation", "تلفظ"],
+    partOfSpeech: ["Part of speech", "جزوِ کلام"],
+    exampleSentence: ["Example sentence", "مثال کا جملہ"],
     moveUp: ["Move up: %s", "اوپر کریں: %s"],
     moveDown: ["Move down: %s", "نیچے کریں: %s"],
     movedTo: ["Now in place %n.", "اب نمبر %n پر ہے۔"],
     scoreOf: ["%n of %t correct", "%t میں سے %n درست"],
     allCorrect: ["All correct. Well done.", "سب درست ہیں۔ شاباش۔"],
     tryAgain: ["Start again", "دوبارہ شروع کریں"],
+    lookAgain: ["Look again:", "دوبارہ دیکھیں:"],
+    backToQuestion: ["Back to question %n", "سوال %n پر واپس جائیں"],
+    backToActivity: ["Back to the activity", "سرگرمی پر واپس جائیں"],
+
+    // How to do an activity: the words under its drawings
+    howTo: ["How to do it", "کرنے کا طریقہ"],
+    doQuestion: ["Read the question.", "سوال پڑھیں۔"],
+    doChoose: ["Choose one answer.", "ایک جواب چنیں۔"],
+    doCheck: ["Press Check.", "«جانچیں» دبائیں۔"],
+    doCheckAll: ["Press “Check my answers”.", "«میرے جوابات جانچیں» دبائیں۔"],
+    doBlank: ["Write the missing part.", "خالی جگہ میں جواب لکھیں۔"],
+    doList: ["Open the list and choose the match.", "فہرست کھولیں اور درست جوڑ چنیں۔"],
+    doRead: ["Read all the steps.", "تمام مراحل پڑھیں۔"],
+    doMove: ["Move a step up or down with the arrows.", "تیروں سے مرحلے کو اوپر یا نیچے کریں۔"],
+    doWord: ["Read the word.", "لفظ پڑھیں۔"],
+    doMeaning: ["Write its meaning.", "اس کا مطلب لکھیں۔"],
+    doCompare: ["Check and compare.", "جانچیں اور موازنہ کریں۔"],
+    doAnswer: ["Write your own answer.", "اپنا جواب لکھیں۔"],
+    doModel: ["Press “Show the answer” and compare.", "«جواب دکھائیں» دبائیں اور موازنہ کریں۔"],
+    doDictionary: ["Find the word in a dictionary.", "لفظ کو لغت میں تلاش کریں۔"],
+    doBoxes: ["Write what you find in the boxes.", "جو ملے وہ خانوں میں لکھیں۔"],
+    doTeacher: ["Show your work to your teacher.", "اپنا کام اپنے استاد کو دکھائیں۔"],
+    doPaper: ["Try it on paper first.", "پہلے کاغذ پر خود حل کریں۔"],
+    doSteps: ["Open the steps one at a time.", "ایک ایک مرحلہ کھولیں۔"],
+    doYours: ["Compare the answer with yours.", "جواب کا اپنے جواب سے موازنہ کریں۔"],
 
     // Summary
     keyPoints: ["Key points", "اہم نکات"],
@@ -199,9 +266,16 @@ IDC.i18n = (function () {
     previewBack: ["Back to the studio", "سٹوڈیو پر واپس جائیں"],
   };
 
+  /* An English lesson is in English from top to bottom, whatever the switch says, because English is what
+     the student is learning there. The menu around it keeps following the switch. */
+  let isEnglishOnly = false;
+  function onlyEnglish(isWanted) {
+    isEnglishOnly = isWanted;
+  }
+
   // "en", "ur" or "both". Set by the language switch, stored with the other preferences.
   function mode() {
-    return document.documentElement.dataset.lang || "en";
+    return isEnglishOnly ? "en" : document.documentElement.dataset.lang || "en";
   }
 
   // The language used where only one can appear, such as labels read by a screen reader.
@@ -217,14 +291,13 @@ IDC.i18n = (function () {
   // marked as English so that screen readers and fonts treat it correctly.
   function arrange(en, ur, format, tag, bothClass) {
     const current = mode();
-    if (current === "both" && ur && en && ur !== en) {
-      return `<${tag} class="${bothClass}"><${tag} lang="en">${format(en, "en")}</${tag}><${tag} lang="ur" dir="rtl">${format(ur, "ur")}</${tag}></${tag}>`;
-    }
-    if (current === "ur") {
-      return ur ? format(ur, "ur") : `<${tag} lang="en" dir="ltr">${format(en, "en")}</${tag}>`;
-    }
-    if (en) return format(en, "en");
-    return ur ? `<${tag} lang="ur" dir="rtl">${format(ur, "ur")}</${tag}>` : "";
+    const inEnglish = () => `<${tag} lang="en" dir="ltr">${format(en, "en")}</${tag}>`;
+    const inUrdu = () => `<${tag} lang="ur" dir="rtl">${format(ur, "ur")}</${tag}>`;
+    if (current === "both" && ur && en && ur !== en) return `<${tag} class="${bothClass}">${inEnglish()}${inUrdu()}</${tag}>`;
+    if (!en && !ur) return "";
+    const isUrdu = current === "ur" ? Boolean(ur) : !en;
+    if (isUrdu === (main() === "ur")) return isUrdu ? format(ur, "ur") : format(en, "en");
+    return isUrdu ? inUrdu() : inEnglish();
   }
 
   function read(value) {
@@ -259,7 +332,8 @@ IDC.i18n = (function () {
 
   function sayValue(value) {
     const { en, ur } = read(value);
-    return plain(main() === "ur" ? ur || en : en || ur);
+    const isUrdu = mode() === "ur" ? Boolean(ur) : !en;
+    return isUrdu ? plain(ur, "ur") : plain(en, "en");
   }
 
   // Only the main language, even in "Both" mode. Used in tight places such as the breadcrumb.
@@ -270,8 +344,10 @@ IDC.i18n = (function () {
   }
 
   // Fills labels in index.html: data-t (text), data-one (text, one language only),
-  // data-t-label (accessible name).
+  // data-t-label (accessible name). These stand around the lesson, so an English lesson does not change them.
   function fillPage(root) {
+    const wasEnglishOnly = isEnglishOnly;
+    onlyEnglish(false);
     root.querySelectorAll("[data-one]").forEach((element) => {
       element.textContent = say(element.dataset.one);
     });
@@ -281,7 +357,8 @@ IDC.i18n = (function () {
     root.querySelectorAll("[data-t-label]").forEach((element) => {
       element.setAttribute("aria-label", say(element.dataset.tLabel));
     });
+    onlyEnglish(wasEnglishOnly);
   }
 
-  return { WORDS, mode, main, t, say, show, showBlocks, sayValue, one, read, fillPage };
+  return { WORDS, onlyEnglish, mode, main, t, say, show, showBlocks, sayValue, one, read, fillPage };
 })();
